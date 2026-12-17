@@ -39,6 +39,65 @@ _tmp= *((BYTE *)(x));                    \
 *((BYTE *)(x)) = *(((BYTE *)(x))+1);     \
 *(((BYTE *)(x))+1) = _tmp; }
 
+
+int yieldMidasFindBank(const char* name, int *bklen, int *bktype, void **pdata, yield_midas_event *midasEvent){
+  /// Find a data bank.
+  /// \param [in] name Name of the data bank to look for.
+  /// \param [out] bklen Number of array elements in this bank.
+  /// \param [out] bktype Bank data type (MIDAS TID_xxx).
+  /// \param [out] pdata Pointer to bank data, Returns NULL if bank not found.
+  /// \returns 1 if bank found, 0 otherwise.
+  ///
+
+  static const int TID_SIZE[] = {0, 1, 1, 1, 2, 2, 4, 4, 4, 4, 8, 1, 0, 0, 0, 0, 0};
+
+  const BankHeader_t *pbkh = (const BankHeader_t*)midasEvent->fData; 
+  Bank_t *pbk;
+  Bank32_t *pbk32;
+  uint32_t dname;
+
+  if (((pbkh->fFlags & (1<<4)) > 0)) {
+    pbk32 = (Bank32_t *) (pbkh + 1);
+    memcpy(&dname, name, 4);
+    do {
+      if (*((uint32_t *) pbk32->fName) == dname) {
+        *pdata = pbk32 + 1;
+        if (TID_SIZE[pbk32->fType & 0xFF] == 0)
+          *bklen = pbk32->fDataSize;
+        else
+          *bklen = pbk32->fDataSize / TID_SIZE[pbk32->fType & 0xFF];
+
+        *bktype = pbk32->fType;
+        return 1;
+      }
+      pbk32 = (Bank32_t *) ((char*) (pbk32 + 1) +
+                          (((pbk32->fDataSize)+7) & ~7));
+    } while ((char*) pbk32 < (char*) pbkh + pbkh->fDataSize + sizeof(BankHeader_t));
+  } else {
+    pbk = (Bank_t *) (pbkh + 1);
+    memcpy(&dname, name, 4);
+    do {
+      if (*((uint32_t *) pbk->fName) == dname) {
+        *pdata = pbk + 1;
+        if (TID_SIZE[pbk->fType & 0xFF] == 0)
+          *bklen = pbk->fDataSize;
+        else
+          *bklen = pbk->fDataSize / TID_SIZE[pbk->fType & 0xFF];
+
+        *bktype = pbk->fType;
+        return 1;
+      }
+      pbk = (Bank_t *) ((char*) (pbk + 1) + (((pbk->fDataSize)+7) & ~7));
+    } while ((char*) pbk < (char*) pbkh + pbkh->fDataSize + sizeof(BankHeader_t));
+  }
+  //
+  // bank not found
+  //
+  *pdata = NULL;
+  return 0;
+}
+
+
 int yieldMidasIsBank32(yield_midas_event *midasEvent){
 
   return ((BankHeader_t *)midasEvent->fData)->fFlags & (1<<4);

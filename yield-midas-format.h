@@ -3,6 +3,35 @@
 
 #include <stdint.h>
 
+#define ADC_V1785_MAX_CHANNLES 8
+
+#define EVID_MCS     3
+#define EVID_RUNINFO 6
+
+typedef struct 
+{
+  int MCSChannels;
+  double DwellTime;
+  double WaitBeforeNextCycle;
+  int Cycles;
+  int TapeEnabled;
+  double CollectTime;
+  double CollectDelay;
+  double DecayTime;
+  double DecayDelay;
+  int SISInputChannels;
+  char TargetID[255];
+  double HPGePos;
+  int LaserActive;
+  char RunComment[511];
+  double ProtonBeamCurrent;
+  int IonSource;
+  char TargetMaterial[255];
+  int Scintillator;
+  double TargetThickness;
+  int MAdc32TSDivider;
+} TRunInfo;
+
 // This file defines the data structures written
 // into MIDAS .mid files. They define the on-disk
 // data format, they cannot be arbitrarily changed.
@@ -48,6 +77,7 @@ typedef struct
   char* fBankList; ///< list of bank names in this event
 }yield_midas_event;
 
+int yieldMidasFindBank(const char* name, int *bklen, int *bktype, void **pdata, yield_midas_event *midasEvent);
 uint8_t readYieldMidasFile(FILE *midasFile, yield_midas_event *midasEvent, uint8_t fDoByteSwap);
 
 #endif

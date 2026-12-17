@@ -8,10 +8,6 @@
 // typical bottleneck when sorting (after ROOT, which is always the biggest 
 // bottleneck, and which my entire sorting pipeline has been designed to avoid).
 
-// SMOL event list files consist of evt_header structs written to disk, followed
-// by N hpge_hit structs, where N=evt_header->numHPGeHits. Each hpge_hit in an event is
-// written sequentially to disk.
-
 // At the start of the SMOL event list file (before any of the event data), there is a single 
 // uint64_t header value, formatted as follows:
 //   - Bits 0 - 48: total number of events in the file
@@ -23,11 +19,29 @@
 //       formats only containing the info relevant for that experiment (so that eg. 
 //       ancillary detector metadata isn't saved for experiments that only use GRIFFIN).
 //     - Values can be:
-//       - 0: HPGe event data only. No additional file header information prior to event 
-//            data.
-//       - 1: HPGe event data only. Prior to event data, after the first uint64_t header 
-//            value,there are 16 uint64_t values specifying the number of hits of each 
-//            pileup type.
+
+#define HPGE_ONLY 0 //HPGe event data only. No additional file header information 
+                    //prior to event data.
+#define HPGE_ONLY_WITH_PILEUP_CTRS 1 //HPGe event data only. Prior to event data, 
+                                    //after the first uint64_t header 
+																		//value,there are 16 uint64_t values specifying 
+																		//the number of hits of each pileup type.
+#define YIELD_STATION 10 //yield station: 1 HPGe, multiple plastic scintillators and 
+                         //PIN diodes
+
+// The remainder of the event list file consists of event header structs written to 
+// disk, followed by structs containing detector hit data for that event, Each hit in 
+// an event is written sequentially to disk.
+
+// For HPGe-only data, an event is written as:
+	// evt_header_hpge
+	//  hpge_hit
+	//  hpge_hit
+	//  ...
+	// (where the number of hpge_hit structs equals evt_header_hpge->numHPGeHits)
+
+// For yield station data, each event contains only one hit, so the remainder of the
+// event list file only contains yield_hit structs written sequentially to disk
 
 //File extension: .smol
 
@@ -43,11 +57,11 @@ typedef struct
 										// bit 7: always set, for data validation
 	double evtTimeNs; // time of the first hit, in ns - float 
 	                  // doesn't have enough precision
-}evt_header;
+}evt_header_hpge;
 
 typedef struct
 {
-	float timeOffsetNs; // CFD time relative to tsTimeNs, CFD time if the 
+	float timeOffsetNs; // CFD time relative to evtTimeNs, CFD time if the 
 	                    // CFD fail flag is not set, otherwise timestamp-derived time
 	float energy; // calibrated energy in keV
 	uint8_t tsDiff; // number of leading edge timestamps that this hit differs
@@ -61,8 +75,24 @@ typedef struct
 //not used in the actual file written to disk
 typedef struct
 {
-	evt_header header;
+	evt_header_hpge header;
 	hpge_hit hpgeHit[MAX_EVT_HIT]; //non-addback
-}sorted_evt;
+}sorted_evt_hpge;
+
+//yield station data detector types
+#define YIELD_HPGE 0
+#define YIELD_SCINT 1
+#define YIELD_PIN 2
+
+typedef struct
+{
+	uint8_t typeAndCh; // bits 0-2: detector type (YIELD_HPGE, YIELD_SCINT, 
+	                   // or YIELD_PIN)
+	                   // bits 3-6: detector channel number
+										 // bit 7: always set, for data validation
+	float energy; // calibrated energy in keV
+	float timeUs; // time of the hit in microseconds
+	
+}yield_hit;
 
 #endif

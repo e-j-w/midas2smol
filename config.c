@@ -401,9 +401,10 @@ int load_config(Config *cfg, const char *filename, char *buffer)
         ptr+=2;
       }
       cfg->lock=1; edit_calibration(cfg,name,offset,gain,quad,puk1,puk2,puE1,ct0,ct1,ct2,address,type,1); cfg->lock=0;
+      printf("Loaded calibration for channel %s: [%7.3f %7.3f %10.3e]\n",name,offset,gain,quad);
       if( *ptr++ == ',' ){ continue; } // have skipped ']' if not
       ptr+=2; break; // skip '},'
-    }
+   }
    if( strncmp(ptr,"{\"Directories\":[", 16) != 0 ){
       fprintf(stderr,"load_config: errZA byte %ld\n", ptr-config_data);
       return(-1);
@@ -672,6 +673,7 @@ int edit_calibration(Config *cfg, char *name, float offset, float gain, float qu
       if( offset != -1 ){ cal->offset = offset; }else{ cal->offset = 0; }
       if( gain   != -1 ){ cal->gain = gain; }else{ cal->gain = 1; }
       if( quad   != -1 ){ cal->quad = quad; }else{ cal->quad = 0; }
+      //printf(" Added new calibration for channel %s: [%7.3f %7.3f %10.3e]\n",name,cal->offset,cal->gain,cal->quad);
       if( puk1[0] != -1 ){
         for(j=0; j<7; j++){ cal->pileupk1[j] = puk1[j]; }
       }else{

@@ -11,6 +11,7 @@
 #include <time.h>
 #include <pthread.h>
 #include "config.h"
+#include "smol-format.h"
 #include "grif-format.h"
 #include "midas-format.h"
 
@@ -126,7 +127,7 @@ int sort_next_file(Config *cfg, Sort_status *sort)
             printf("WARNING: number of output events (%10ld) truncated to %10ld.\n",numSortedEvts,(uint64_t)(numSortedEvts & 0xFFFFFFFFFFFF));
          }
          numSortedEvts &= 0xFFFFFFFFFFFF;
-         uint64_t smolFormatVersion = 1;
+         uint64_t smolFormatVersion = HPGE_ONLY_WITH_PILEUP_CTRS;
          numSortedEvts |= (smolFormatVersion << 48);
          //rebuild header
          fseek(smolfp,0,SEEK_SET);

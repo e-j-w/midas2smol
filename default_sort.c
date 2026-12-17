@@ -413,7 +413,7 @@ if(dt>500){ return(0); } // Restrict pileup handling to 5 microseconds. 8 micros
   return(0);
 }
 
-//writes data for a single sorted_evt in a SMOL tree
+//writes data for a single sorted_evt_hpge in a SMOL tree
 int lastWinIdx = -1;
 uint64_t firstHitTs;
 uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
@@ -433,7 +433,7 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
   int i;
 
   // initialize SMOL tree event
-  sorted_evt *sortedEvt = calloc(1,sizeof(sorted_evt));
+  sorted_evt_hpge *sortedEvt = calloc(1,sizeof(sorted_evt_hpge));
   sortedEvt->header.numHPGeHits = 0;
 
   for(i=win_idx; ; i++){
@@ -566,7 +566,7 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
     sortedEvt->header.metadata |= (uint8_t)(1U << 7); //set data validation bit
 
     //write sorted event to SMOL tree
-    fwrite(&sortedEvt->header,sizeof(evt_header),1,out);
+    fwrite(&sortedEvt->header,sizeof(evt_header_hpge),1,out);
     //write hits
     for(uint8_t j = 0; j<sortedEvt->header.numHPGeHits;j++){
       fwrite(&sortedEvt->hpgeHit[j].timeOffsetNs,sizeof(float),1,out);

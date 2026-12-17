@@ -1,5 +1,5 @@
-#ifndef GRIF_REPLAY_H
-#define GRIF_REPLAY_H
+#ifndef M2S_H
+#define M2S_H
 
 #define SYS_PATH_LENGTH    2048 // allow this much space for filesystem paths
                                 // also any other "large" strings

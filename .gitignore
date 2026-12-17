@@ -1,5 +1,6 @@
 grif-replay
 midas2smol
+yield2smol
 run_number
 *.json
 *.o

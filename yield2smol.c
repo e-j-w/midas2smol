@@ -320,7 +320,14 @@ int main(int argc, char *argv[])
                            yieldHit->energy = getECal(val,chan);
                            yieldHit->chan = (uint8_t)(chan & 127U);
                            yieldHit->timeUs = (float)(dMADC32TimeStamp*1.0E6);
-                           goodEvtFound = 1;
+                           printf("EVID_MADC32 - ll: %i, ch: %u, en: %f, t: %f\n",iLegacyLevel,yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
+                           //write data to SMOL file
+                           yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
+                           fwrite(&yieldHit->chan,sizeof(uint8_t),1,out);
+                           fwrite(&yieldHit->energy,sizeof(float),1,out);
+                           fwrite(&yieldHit->timeUs,sizeof(float),1,out);
+                           numSortedEvts++;
+
                            iEventCount++;
                            val = 0;
                            break;
@@ -386,7 +393,14 @@ int main(int argc, char *argv[])
                            yieldHit->energy = getECal(val,chan);
                            yieldHit->chan = (uint8_t)(chan & 127U);
                            yieldHit->timeUs = (float)(dTimeStampCurrent*1.0E6);
-                           goodEvtFound = 1;
+                           printf("EVID_ADC - ch: %u, en: %f, t: %f\n",yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
+                           //write data to SMOL file
+                           yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
+                           fwrite(&yieldHit->chan,sizeof(uint8_t),1,out);
+                           fwrite(&yieldHit->energy,sizeof(float),1,out);
+                           fwrite(&yieldHit->timeUs,sizeof(float),1,out);
+                           numSortedEvts++;
+
                            iEventCount++;
                         }
                      }
@@ -415,20 +429,10 @@ int main(int argc, char *argv[])
                //if(iEventCount != 0xFFFFFF) iEventCountTotal = iEventCount;
             }
          }
-
-         //write out the event to the SMOL file
-         if(goodEvtFound){
-            yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
-            fwrite(&yieldHit->chan,sizeof(uint8_t),1,out);
-            fwrite(&yieldHit->energy,sizeof(float),1,out);
-            fwrite(&yieldHit->timeUs,sizeof(float),1,out);
-            numSortedEvts++;
-         }
          
       }
 
       printf("Finished reading file: %s\n",argv[1]);
-      fclose(inp);
 
    }
 

@@ -86,10 +86,8 @@ typedef struct
 
 typedef struct
 {
-	uint8_t typeAndCh; // bits 0-2: detector type (YIELD_HPGE, YIELD_SCINT, 
-	                   // or YIELD_PIN)
-	                   // bits 3-6: detector channel number
-										 // bit 7: always set, for data validation
+	uint8_t chan; // bits 0-6: detector channel number
+								// bit 7: always set, for data validation
 	float energy; // calibrated energy in keV
 	float timeUs; // time of the hit in microseconds
 	

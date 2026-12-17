@@ -10,7 +10,7 @@ midas2smol: $(M2S_OBJECTS)
 	$(CC) $(CFLAGS) -o $@ $(M2S_OBJECTS) -rdynamic -lz -ldl -lm -lpthread
 
 yield2smol: $(Y2S_OBJECTS)
-	$(CC) $(CFLAGS) -o $@ $(Y2S_OBJECTS) -rdynamic -lz -ldl -lm -lpthread
+	$(CC) $(CFLAGS) -o $@ $(Y2S_OBJECTS) -rdynamic -lz -ldl -lm
 
 .c.o:
 	$(CC) -c $(CFLAGS) $<

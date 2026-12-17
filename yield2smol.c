@@ -10,6 +10,15 @@
 // by P. Kunz, converted to C with the ROOT interface
 // stripped out
 
+float getECal(int val, uint32_t ch){
+   if(ch >= MAX_YIELD_CH){
+      //invalid channel
+      return 0.0f;
+   }
+   double dVal = (double)val;
+   return (float)(yieldCalPar[ch][0] + yieldCalPar[ch][1]*dVal + yieldCalPar[ch][2]*dVal*dVal);
+}
+
 FILE *inp, *out;
 int main(int argc, char *argv[])
 {
@@ -33,18 +42,31 @@ int main(int argc, char *argv[])
       //sort data...
       srand(28719747); //seed random number generator (use fixed seed so that results are consistent between sorts)
 
+      //setup default calibration
+      for(uint8_t i=0; i<MAX_YIELD_CH; i++){
+         yieldCalPar[i][0] = 0.0;
+         yieldCalPar[i][1] = 1.0;
+         yieldCalPar[i][2] = 0.0;
+      }
+
       //in the original yield sort code
       uint32_t endian = 0x12345678;
       int fDoByteSwap = (int)(*(char*)(&endian) != 0x78);
 
-      yield_midas_event *midasEvent = calloc(1,sizeof(yield_midas_event));
+      yield_midas_event *midasEvent = (yield_midas_event*)calloc(1,sizeof(yield_midas_event));
       if(midasEvent == NULL){
-         printf("ERROR: midas event memory could not be allocated.\n");
+         printf("ERROR: MIDAS event memory could not be allocated.\n");
          exit(0);
       }
-      pRunInfo = calloc(1,sizeof(TRunInfo));
+      pRunInfo = (TRunInfo*)calloc(1,sizeof(TRunInfo));
       if(pRunInfo == NULL){
          printf("ERROR: could not allocate run info struct.\n");
+         exit(0);
+      }
+
+      yield_hit *yieldHit = (yield_hit*)calloc(1,sizeof(yield_hit));
+      if(yieldHit == NULL){
+         printf("ERROR: could not allocate output hit data struct.\n");
          exit(0);
       }
 
@@ -54,23 +76,47 @@ int main(int argc, char *argv[])
       int eventId;
       int iBankType;
       uint32_t iMADC32Channel=0;
+      uint32_t iCycleCount = 0;
       uint32_t iTSDivider = 1;
+      uint32_t iCycleCountPrev = 0;
       double *dADCIData;
       uint32_t *iADCXData;
       double *dMCSIData;
       uint32_t *iMADC32Data;
       uint32_t *iMCSXData;
       int iBankLen;
+      uint32_t w, val, chan, range;
+      uint32_t iOverflowCount = 0;
+      uint32_t iUnderflowCount = 0;
       uint32_t iCurrentCycle = 0;
+      uint32_t iEventCount = 0;
+      uint32_t iGateEventCount = 0;
+      uint32_t iGateEventCountTotal = 0;
+      uint32_t iGateEventCountPrev = 0;
       double dRealTimeCurrent = 0;
+      double dTimeStampCurrent = 0;
       double dTimeStampOffset = 0;
       double dDwellTime = 0;
       double dCollectTime = 0;
       double dDecayDelay = 0;
+      double dMADC32TimeStamp = 0;
+      double dMADC32Time =0;
+      double dMADC32Gate1Time=0;
+      double dMADC32BusyTime=0;
+      double dMADC32DeadTime=0;
+      double dMADC32ConversionTime=0;
+      double dMADC32DeadTimeTotal=0;
+      uint32_t iMADC32TimeStampCounter, iMADC32EventCounter;
+      double dMADC32BusyTimePrev=0;
+      uint32_t iMADC32TimeStampCounterPrev=0;
+      uint32_t iMADC32EventCounterPrev=0;
       int iSISInputChannels = 0;
       int k = 0;
+      uint8_t bGetEvent = 0;
+      uint8_t goodEvtFound = 0;
 
       while(readYieldMidasFile(inp, midasEvent, fDoByteSwap)){
+         goodEvtFound = 0;
          eventId = midasEvent->fEventHeader.fEventId;
          if ((eventId & 0xFFFF) == 0x8000){
             // begin run
@@ -161,15 +207,230 @@ int main(int argc, char *argv[])
                   iMCSXData = &iMCSXData[iSISInputChannels];
                }
             }
+         }else if ((eventId == EVID_MADC32) && (iAdcChannelID >= ADC_V1785_MAX_CHANNLES)){
+            bGetEvent = 1;
+            
+            if(iLegacyLevel == 0){
+               yieldMidasFindBank("MADI", &iBankLen, &iBankType, (void **) &dADCIData, midasEvent);
+               if(((uint32_t) dADCIData[1]) > 0){
+                  iCycleCount = (uint32_t) dADCIData[1];
+               }
+            }else if (iLegacyLevel == 1){
+               yieldMidasFindBank("MADI", &iBankLen, &iBankType, (void **) &iMADC32Data, midasEvent);
+               if(((uint32_t) iMADC32Data[0]) > 0){
+                  iCycleCount = iMADC32Data[0];
+               }
+               if(iCycleCount > iCycleCountPrev){
+                  iMADC32EventCounterPrev = 0;
+                  dMADC32BusyTimePrev = 0.0;
+                  iMADC32TimeStampCounterPrev = 0;
+               }
+               iMADC32EventCounter = (((iMADC32Data[2]<<16)&0xffff0000) + (iMADC32Data[1]&0x0000ffff));
+               iMADC32TimeStampCounter = (((iMADC32Data[4]<<16)&0xffff0000) + (iMADC32Data[3]&0x0000ffff));
+               dMADC32BusyTime = 1.e-6 * (((iMADC32Data[6]<<16)&0xffff0000) + (iMADC32Data[5]&0x0000ffff));
+               dMADC32Gate1Time = 1.e-6 * (((iMADC32Data[8]<<16)&0xffff0000) + (iMADC32Data[7]&0x0000ffff));
+               dMADC32Time = 1.e-6 * (((iMADC32Data[10]<<16)&0xffff0000) + (iMADC32Data[8]&0x0000ffff) + (iMADC32Data[11]&0x0000ffff)* 0x100000000);
+               dMADC32DeadTime = 1/(1-(dMADC32BusyTime-dMADC32BusyTimePrev) / ((iMADC32TimeStampCounter-iMADC32TimeStampCounterPrev)*6.25e-8*iTSDivider));
+               dMADC32ConversionTime = (dMADC32BusyTime-dMADC32BusyTimePrev)/(iMADC32EventCounter-iMADC32EventCounterPrev);
+               /*cout << "Cycle = " << iCycleCount;
+               cout << "   iMADC32EventCounter = " << iMADC32EventCounter-iMADC32EventCounterPrev;
+               cout << "   dMADC32TimeStampCounter [s] = " << (iMADC32TimeStampCounter-iMADC32TimeStampCounterPrev)*6.25e-8*iTSDivider;
+               cout << "   dMADC32BusyTime [s] = " << dMADC32BusyTime-dMADC32BusyTimePrev;
+               cout << "   dMADC32Gate1Time [s] = " << dMADC32Gate1Time;
+               cout << "   dMADC32Time [s] = " << dMADC32Time;
+               cout << "   dMADC32ConversionTime [s] = " << dMADC32ConversionTime;
+               cout << "   dMADC32DeadTime [1/s] = " << dMADC32DeadTime << endl;*/
+               dMADC32DeadTimeTotal = dMADC32DeadTimeTotal + dMADC32BusyTime-dMADC32BusyTimePrev;
+               
+               iCycleCountPrev = iCycleCount;
+               iMADC32EventCounterPrev = iMADC32EventCounter;
+               dMADC32BusyTimePrev = dMADC32BusyTime;
+               iMADC32TimeStampCounterPrev = iMADC32TimeStampCounter; 
+               
+            }
+
+            uint16_t data_sig, subheader,module_id, output_format,adc_resolution, datawordcount;
+            uint16_t event_sig;
+            uint32_t time_stamp, i;
+
+            yieldMidasFindBank("MADX", &iBankLen, &iBankType, (void **) &iADCXData, midasEvent);
+
+            int n=0;
+            
+            while( n < iBankLen){
+
+               w = *iADCXData;
+
+               data_sig = ((w>>30)&0x3);
+               
+               if(data_sig == 0x1) {
+                  //case 0x1: // Header - Begin of Event
+                  subheader = ((w>>24)&0x3f);
+                  module_id = ((w>>16)&0xff);
+                  output_format = ((w>>15)&0x1);
+                  adc_resolution = ((w>>12)&0x3);
+                  datawordcount = ((w)&0xfff);
+                  i = datawordcount;
+                  iADCXData++;
+                  n++;
+                  /*
+                  printf("Data[%2.2i]:0x%08x  : data_sig %2x : subheader %2x : module_id %2x : output_format %1x : adc_resolution %1x : datawordcount %3x : Banklen %d : count %d\n", i, w, data_sig, subheader, module_id, output_format, adc_resolution, datawordcount, iBankLen, n);
+                  */
+                  iGateEventCountTotal++;
+                  val = 0;
+                  while((datawordcount > 1) && (i>0)){
+                     w = *iADCXData;
+                     data_sig = ((w>>30)&0x3);
+                     
+                     switch(data_sig){
+                        case 0x0: // Data
+                           event_sig = ((w>>21)&0x3f);
+                           chan = ((w>>16)&0x1f);
+                           output_format = ((w>>15)&0x1);
+                           range = ((w>>14)&0x1);
+                           
+                           if((chan == iMADC32Channel) && bGetEvent){
+                              // iGateEventCountTotal++;
+                              if(!range){
+                                 val = ((w)&0x1fff);
+                              }
+                           }
+                           //printf("Data[%2.2i]:0x%08x  : event_sig %2x : channel_number %2x : output_format %2x : out_of_range %1x : adc_amp %3x\n", i, w, event_sig, chan, output_format, range, val);
+
+                           break;
+                        case 0x3: // End of Event
+                           if(iLegacyLevel<1){
+                              dMADC32TimeStamp = 0; //JW: is this correct, or is there a way to get this time still?
+                           }else{
+                              time_stamp = ((w)&0x3fffffff);
+                              dMADC32TimeStamp = ((double) time_stamp)*6.25e-8*iTSDivider; //JW: we don't do anything with the dead time dMADC32DeadTime
+                              //printf("Data[%2.2i]:0x%08x  : time_stamp %i = %f s \n", i, w, time_stamp, dMADC32TimeStamp);
+                              if(val) {
+                                 //fill spectrum (here is where we will fill the SMOL tree eventually)
+                                 //aSpectrumCurrent[val] = aSpectrumCurrent[val]+dMADC32DeadTime;   // add MADC32 event with dead time correction
+                                 //aSpectrumCurrent[val] = aSpectrumCurrent[val]+1.0;   // add MADC32 event
+                                 
+                                 /*if (f2dhist){
+                                    f2dhist->Fill(Bin2Energy(val),dMADC32TimeStamp,dMADC32DeadTime);
+                                 }*/
+
+                                 
+                              }
+                           }
+                           yieldHit->energy = getECal(val,chan);
+                           yieldHit->chan = (uint8_t)(chan & 127U);
+                           yieldHit->timeUs = (float)(dMADC32TimeStamp*1.0E6);
+                           goodEvtFound = 1;
+                           iEventCount++;
+                           val = 0;
+                           break;
+                        
+                        default:
+                        break;
+                     }
+                     i--;
+                     iADCXData++;
+                     n++;
+                  }
+               }else{
+                  iADCXData++;
+                  n++;
+               }
+ 
+            }
+                //cout << "GateEventCountTotal: " << iGateEventCountTotal<<  endl;
+
+         }else if ((eventId == EVID_ADC) && (iLegacyLevel==0)){
+            bGetEvent = 1;
+            
+            yieldMidasFindBank("ADCI", &iBankLen, &iBankType, (void **) &dADCIData, midasEvent);
+            if(((uint32_t) dADCIData[1]) > 0){
+               /*if(((uint32_t) dADCIData[2])+0xFFFFF < iGateEventCount) {
+                  iGateEventCountTotal = iGateEventCountTotal + 0xFFFFFF;
+                  cout << "event # " << iGateEventCountTotal << "\t" << ((uint32_t) dADCIData[2]) << "\t" << iGateEventCount << endl;
+               }
+               iGateEventCount = ((uint32_t) dADCIData[2]);*/
+               dTimeStampCurrent = dADCIData[0]- dTimeStampOffset-dDecayDelay-dCollectTime;
+               iCycleCount = (uint32_t) dADCIData[1];
+
+               yieldMidasFindBank("ADCX", &iBankLen, &iBankType, (void **) &iADCXData, midasEvent);
+               //cout << "event # " << k << "\t" << dADCIData[2] << "\t" << dADCIData[1] << endl;
+               //iCurrentCycle = (int) dADCIData[1];
+               // cout << "Number of Bins: " << iCurrentCycle << endl;
+               for(int n=0; n < iBankLen; n++){
+                  if(!n){
+                     iGateEventCountPrev = iGateEventCount;
+                  }
+                  w = *iADCXData;
+                  if (!((w>>24)&0x7)) { // check data word format: bit 24-26 = 000
+                  
+                     chan = (w>>18)&0x7;
+                     range = ((w>>17)&0x1);
+                     //cout << "ADC Channel: " << chan << " range: " << range << endl;
+                     val  = (w&0x1FFF);
+                     //cout << val << "\t";
+                     if((w&0x1000)){
+                        iOverflowCount++;
+                        printf("%u Overflow: %u\n",iOverflowCount,val);
+                     }
+                     if((w&0x2000)){
+                        iUnderflowCount++;
+                        printf("%u Underflow: %u\n",iUnderflowCount,val);
+                     }
+                     /*if((iCycleCount == iCurrentCycle) && (chan == fNumberEntryAdcChannel->GetIntNumber()) && bGetEvent)*/
+                     //if((chan == ((uint32_t)fNumberEntryAdcChannel->GetIntNumber())) && bGetEvent){ //JW: channel check here is for the ROOT interface
+                     if(bGetEvent){
+                        
+                        if(!range) {
+                           //aSpectrumCurrent[val] = aSpectrumCurrent[val] + 1.0;   // add only V1785 high range events (1mV/bin)
+                           yieldHit->energy = getECal(val,chan);
+                           yieldHit->chan = (uint8_t)(chan & 127U);
+                           yieldHit->timeUs = (float)(dTimeStampCurrent*1.0E6);
+                           goodEvtFound = 1;
+                           iEventCount++;
+                        }
+                     }
+                  }
+                  if (((w>>24)&0x4)) { // check EOB word format: bit 24-26 = 100
+                  
+                     iGateEventCount = (w&0xFFFFFF);
+                     if(iCycleCount > iCycleCountPrev){
+                        printf("iGateEventCount: %u, iGateEventCountPrev: %u, iGateEventCountTotal: %u\n",iGateEventCount,iGateEventCountPrev,iGateEventCountTotal);
+                        iGateEventCountPrev = iGateEventCount;
+                        iCycleCountPrev = iCycleCount;
+                     }else if(iGateEventCount < iGateEventCountPrev){
+                        printf("ADC GATE OVERFLOW - iGateEventCount: %u, iGateEventCountPrev: %u\n",iGateEventCount,iGateEventCountPrev);
+                     }
+
+                  }
+                  if (((w>>24)&0x6)==0x6) { // check invalid data: bit 24-26 = 110
+                     printf(" invalid data: %u\n",iEventCount);
+                  }
+                  iADCXData++;
+               }
+               if(bGetEvent){
+                  iGateEventCountTotal = iGateEventCountTotal + iGateEventCount - iGateEventCountPrev;
+               }
+               //cout << "GateEventCountTotal: " << iGateEventCountTotal<< "  GateEventCount: " << iGateEventCount<< "  GateEventCountPrev: " << iGateEventCountPrev << endl;
+               //if(iEventCount != 0xFFFFFF) iEventCountTotal = iEventCount;
+            }
          }
+
+         //write out the event to the SMOL file
+         if(goodEvtFound){
+            yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
+            fwrite(&yieldHit->chan,sizeof(uint8_t),1,out);
+            fwrite(&yieldHit->energy,sizeof(float),1,out);
+            fwrite(&yieldHit->timeUs,sizeof(float),1,out);
+            numSortedEvts++;
+         }
+         
       }
 
-
+      printf("Finished reading file: %s\n",argv[1]);
+      fclose(inp);
 
    }
-   
-
-
 
    //finish writing SMOL file
    //number of sorted events in SMOL format can only be 48 bits

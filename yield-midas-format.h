@@ -5,7 +5,9 @@
 
 #define ADC_V1785_MAX_CHANNLES 8
 
+#define EVID_ADC     2
 #define EVID_MCS     3
+#define EVID_MADC32  4
 #define EVID_RUNINFO 6
 
 typedef struct 

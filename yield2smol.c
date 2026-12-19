@@ -26,6 +26,8 @@ int main(int argc, char *argv[])
       fprintf(stdout,"  yield2smol midas_file output_SMOL_file config_xml\n\n");
       fprintf(stdout,"    Sorts yield station MIDAS files into the\n");
       fprintf(stdout,"    SMOL event list format.\n\n");
+      fprintf(stdout,"    midas_file corresponds to an uncompressed\n");
+      fprintf(stdout,"    (non-gzipped) .mid file.\n");
       exit(0);
    }
 

@@ -101,7 +101,7 @@ int main(int argc, char **argv){
   printf("Starting EGamma_noAB_mca_SMOL\n");
 
   if((argc < 3)||(argc > 5)){
-    printf("Generates dmca gamma-ray sinlges spectra.\n");
+    printf("Generates dmca gamma-ray singles spectra.\n");
     printf("Arguments: EGamma_noAB_mca_SMOL smol_file output_dmca_file keV_per_bin discard_pileup\n");
     printf("  *smol_file* can be a single SMOL tree (extension .smol), or a list of SMOL trees (extension .list, one filepath per line).\n");
     printf("  *keV_per_bin* defaults to 1 if not specified.\n");

@@ -99,6 +99,7 @@ typedef struct
 typedef struct
 {
 	uint8_t numHPGeHits; // number of HPGe array hits
+	uint8_t numPINHits; //number of PIN diode hits
 	uint8_t numScintHits; //number of scintillator hits
 	uint8_t metadata; // passthrough from evt_header_hpge
 }evt_header;
@@ -109,6 +110,7 @@ typedef struct
 {
 	evt_header header;
 	detector_hit hpgeHit[MAX_EVT_HIT]; //HPGe, non-addback
+	detector_hit pinHit[MAX_EVT_HIT]; //PIN diode
 	detector_hit scintHit[MAX_EVT_HIT]; //scintillator
 }sorted_evt;
 

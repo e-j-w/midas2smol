@@ -5,7 +5,7 @@ INC = -I./common -I./unpackers -I./sortcode
 CFLAGS  = -g -O2
 CC = gcc
 
-all: griffin2smol yield2smol EGamma_noAB_mca_SMOL
+all: griffin2smol yield2smol EGamma_noAB_mca_SMOL EGamma_YieldStationCoinc_mca_SMOL
 
 griffin2smol: $(G2S_OBJECTS)
 	$(CC) $(CFLAGS) $(INC) -o $@ $(G2S_OBJECTS) -rdynamic -lz -ldl -lm -lpthread
@@ -14,7 +14,10 @@ yield2smol: $(Y2S_OBJECTS)
 	$(CC) $(CFLAGS) $(INC) -o $@ $(Y2S_OBJECTS) -rdynamic -lz -ldl -lm
 
 EGamma_noAB_mca_SMOL: sortcode/EGamma_noAB_mca_SMOL.c sortcode/EGamma_noAB_mca_SMOL.h common/smol-format.h common/sort_common.o
-	$(CC) $(CFLAGS) $(INC) sortcode/EGamma_noAB_mca_SMOL.c -o EGamma_noAB_mca_SMOL 
+	$(CC) $(CFLAGS) $(INC) sortcode/EGamma_noAB_mca_SMOL.c -o EGamma_noAB_mca_SMOL
+
+EGamma_YieldStationCoinc_mca_SMOL: sortcode/EGamma_YieldStationCoinc_mca_SMOL.c sortcode/EGamma_YieldStationCoinc_mca_SMOL.h common/smol-format.h common/sort_common.o
+	$(CC) $(CFLAGS) $(INC) sortcode/EGamma_YieldStationCoinc_mca_SMOL.c -o EGamma_YieldStationCoinc_mca_SMOL
 
 .c.o:
 	$(CC) $(INC) -c $(CFLAGS) $< -o $@
@@ -33,7 +36,7 @@ common/sort_common.o:     common/sort_common.c common/sort_common.h common/smol-
             reorder.c default_sort.c
 
 clean:
-	rm -f */*.o griffin2smol yield2smol EGamma_noAB_mca_SMOL
+	rm -f */*.o griffin2smol yield2smol EGamma_noAB_mca_SMOL EGamma_YieldStationCoinc_mca_SMOL
 
 # if there is a file called "clean", above will fail without this ...
 .PHONY: clean

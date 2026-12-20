@@ -6,6 +6,42 @@
 
 inline static double isTIGRESSData(const sorted_evt *evt){return evt->header.metadata & 1U;};
 
+void addYieldHit(sorted_evt *sortedEvt, yield_hit *yh){
+	switch(yh->chan & 63U){
+		case 0:
+			//HPGe
+			if(sortedEvt->header.numHPGeHits < MAX_EVT_HIT){
+				sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].energy = yh->energy;
+				sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].chan = (uint8_t)(yh->chan & 63U);
+				sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeNs = (double)(yh->timeUs)*1000.0;
+				sortedEvt->header.numHPGeHits++;
+			}
+			break;
+		case 1:
+		case 2:
+		case 3:
+			//PIN diode
+			if(sortedEvt->header.numPINHits < MAX_EVT_HIT){
+				sortedEvt->pinHit[sortedEvt->header.numPINHits].energy = yh->energy;
+				sortedEvt->pinHit[sortedEvt->header.numPINHits].chan = (uint8_t)(yh->chan & 63U);
+				sortedEvt->pinHit[sortedEvt->header.numPINHits].timeNs = (double)(yh->timeUs)*1000.0;
+				sortedEvt->header.numPINHits++;
+			}
+			break;
+		case 19:
+			//scintillator
+			if(sortedEvt->header.numScintHits < MAX_EVT_HIT){
+				sortedEvt->scintHit[sortedEvt->header.numScintHits].energy = yh->energy;
+				sortedEvt->scintHit[sortedEvt->header.numScintHits].chan = (uint8_t)(yh->chan & 63U);
+				sortedEvt->scintHit[sortedEvt->header.numScintHits].timeNs = (double)(yh->timeUs)*1000.0;
+				sortedEvt->header.numScintHits++;
+			}
+			break;
+		default:
+			break;
+	}
+}
+
 //reads an event into the sortedEvt struct,
 //returns the number of events read
 static int readSMOLEvent(FILE *inp, const uint64_t smolVersion, sorted_evt *sortedEvt){
@@ -35,22 +71,7 @@ static int readSMOLEvent(FILE *inp, const uint64_t smolVersion, sorted_evt *sort
 		//check validation bit
 		if(yh.chan & (1U << 7)){
 			//hit validation passed, single hit event
-			switch(yh.chan & 63U){
-				case 0:
-					//single HPGe
-					sortedEvt->header.numHPGeHits = 1;
-					sortedEvt->hpgeHit[0].energy = yh.energy;
-					sortedEvt->hpgeHit[0].chan = (uint8_t)(yh.chan & 63U);
-					sortedEvt->hpgeHit[0].timeNs = (double)(yh.timeUs)*1000.0;
-					break;
-				case 19:
-					//single scintillator
-					sortedEvt->header.numScintHits = 1;
-					sortedEvt->scintHit[0].energy = yh.energy;
-					sortedEvt->scintHit[0].chan = (uint8_t)(yh.chan & 63U);
-					sortedEvt->scintHit[0].timeNs = (double)(yh.timeUs)*1000.0;
-					break;
-			}
+			addYieldHit(sortedEvt,&yh);
 			return 1;
 		}else if(yh.chan & (1U << 6)){
 			//multi-hit event, first uint8_t is a header
@@ -61,24 +82,7 @@ static int readSMOLEvent(FILE *inp, const uint64_t smolVersion, sorted_evt *sort
 				if(!(yh.chan & (1U << 7))){
 					return 0; //validation bit not set
 				}else{
-					switch(yh.chan & 63U){
-						case 0:
-							//HPGe
-							sortedEvt->header.numHPGeHits++;
-							sortedEvt->hpgeHit[0].energy = yh.energy;
-							sortedEvt->hpgeHit[0].chan = (uint8_t)(yh.chan & 63U);
-							sortedEvt->hpgeHit[0].timeNs = (double)(yh.timeUs)*1000.0;
-							break;
-						case 19:
-							//scintillator
-							sortedEvt->header.numScintHits++;
-							sortedEvt->scintHit[0].energy = yh.energy;
-							sortedEvt->scintHit[0].chan = (uint8_t)(yh.chan & 63U);
-							sortedEvt->scintHit[0].timeNs = (double)(yh.timeUs)*1000.0;
-							break;
-						default:
-							break;
-					}
+					addYieldHit(sortedEvt,&yh);
 				}
 			}
 			return 1;

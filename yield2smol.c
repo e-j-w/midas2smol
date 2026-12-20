@@ -98,6 +98,53 @@ void addHitToBuf(FILE *out, yield_hit *hit){
    }
 }
 
+char line[256];
+void parseXMLCalFile(char *filename){
+
+   int calCh = 0;
+   int calInd = 0;
+
+   FILE *inp;
+   if((inp=fopen(filename,"r"))==NULL){
+      printf("ERROR: Cannot open the calibration file: %s\n",filename);
+      exit(0);
+   }
+   char *tok;
+   while(!(feof(inp))){ //go until the end of file is reached
+
+		if(fgets(line,256,inp)!=NULL){ //get an entire line
+
+			//printf("line: %s\n",line);
+         tok=strtok(line,"<");
+         if(tok!=NULL){
+            tok=strtok(NULL,"\"");
+            if(tok!=NULL){
+               if(strcmp(tok,"Double_t v=")==0){
+                  tok=strtok(NULL,"\"");
+                  if(tok!=NULL){
+                     //printf("tok: %s\n",tok);
+                     yieldCalPar[calCh][calInd] = atof(tok);
+                     calInd++;
+                     if(calInd > 2){
+                        calInd = 0;
+                        calCh++;
+                        if(calCh >= MAX_YIELD_CH){
+                           break;
+                        }
+                     }
+                  }
+               }
+            }
+         }
+      }
+   }
+   fclose(inp);
+   printf("Read calibration from: %s\n",filename);
+   for(int i=0; i<MAX_YIELD_CH; i++){
+      printf("Channel %i: [%f %f %e]\n",i,yieldCalPar[i][0],yieldCalPar[i][1],yieldCalPar[i][2]);
+   }
+}
+
 float getECal(int val, const uint32_t ch){
    if(ch >= MAX_YIELD_CH){
       //invalid channel
@@ -111,11 +158,18 @@ FILE *inp, *out;
 int main(int argc, char *argv[]){
 
    if(argc < 3){
-      fprintf(stdout,"  yield2smol midas_file output_SMOL_file config_xml\n\n");
+      fprintf(stdout,"  yield2smol midas_file output_SMOL_file calibration_xml\n\n");
       fprintf(stdout,"    Sorts yield station MIDAS files into the\n");
       fprintf(stdout,"    SMOL event list format.\n\n");
       fprintf(stdout,"    midas_file corresponds to an uncompressed\n");
-      fprintf(stdout,"    (non-gzipped) .mid file.\n");
+      fprintf(stdout,"    (non-gzipped) .mid file.\n\n");
+      fprintf(stdout,"    Calibration files follow the yield station\n");
+      fprintf(stdout,"    convention, in XML format with each calibration\n");
+      fprintf(stdout,"    coefficient on a separate line in the format:\n\n");
+      fprintf(stdout,"       <Double_t v=\"1.48378\"/>\n\n");
+      fprintf(stdout,"    with 3 coefficients per channel (const, lin, quad),\n");
+      fprintf(stdout,"    specified in the same channel order as the ADC.\n");
+      
       exit(0);
    }
 
@@ -137,6 +191,14 @@ int main(int argc, char *argv[]){
          yieldCalPar[i][0] = 0.0;
          yieldCalPar[i][1] = 1.0;
          yieldCalPar[i][2] = 0.0;
+      }
+
+      //read calibration
+      if(argv[3] != NULL){
+         parseXMLCalFile(argv[3]);
+      }else{
+         printf("No calibration file provided, assuming default calibration parameters [0 1 0] for all channels.\n");
+         printf("\n");
       }
 
       //in the original yield sort code

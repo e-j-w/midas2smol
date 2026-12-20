@@ -13,7 +13,7 @@ void addYieldHit(sorted_evt *sortedEvt, yield_hit *yh){
 			if(sortedEvt->header.numHPGeHits < MAX_EVT_HIT){
 				sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].energy = yh->energy;
 				sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].chan = (uint8_t)(yh->chan & 63U);
-				sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeNs = (double)(yh->timeUs)*1000.0;
+				sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeNs = yh->timeNs;
 				sortedEvt->header.numHPGeHits++;
 			}
 			break;
@@ -24,7 +24,7 @@ void addYieldHit(sorted_evt *sortedEvt, yield_hit *yh){
 			if(sortedEvt->header.numPINHits < MAX_EVT_HIT){
 				sortedEvt->pinHit[sortedEvt->header.numPINHits].energy = yh->energy;
 				sortedEvt->pinHit[sortedEvt->header.numPINHits].chan = (uint8_t)(yh->chan & 63U);
-				sortedEvt->pinHit[sortedEvt->header.numPINHits].timeNs = (double)(yh->timeUs)*1000.0;
+				sortedEvt->pinHit[sortedEvt->header.numPINHits].timeNs = yh->timeNs;
 				sortedEvt->header.numPINHits++;
 			}
 			break;
@@ -33,7 +33,7 @@ void addYieldHit(sorted_evt *sortedEvt, yield_hit *yh){
 			if(sortedEvt->header.numScintHits < MAX_EVT_HIT){
 				sortedEvt->scintHit[sortedEvt->header.numScintHits].energy = yh->energy;
 				sortedEvt->scintHit[sortedEvt->header.numScintHits].chan = (uint8_t)(yh->chan & 63U);
-				sortedEvt->scintHit[sortedEvt->header.numScintHits].timeNs = (double)(yh->timeUs)*1000.0;
+				sortedEvt->scintHit[sortedEvt->header.numScintHits].timeNs = yh->timeNs;
 				sortedEvt->header.numScintHits++;
 			}
 			break;

@@ -35,7 +35,7 @@ void buildEvtsFromHitBuf(FILE *out, const uint8_t buildAll){
          numHitsInEvt[numEvtsToBuild-1]++;
          for(int j=i+1; j<numHitsinBuf; j++){
             if(hitBuildFlag[j] == 0){
-               if(fabs(hitBuf[j].timeUs - hitBuf[i].timeUs) < EVT_BUILD_WINDOW){
+               if(fabs(hitBuf[j].timeNs - hitBuf[i].timeNs) < EVT_BUILD_WINDOW){
                   hitBuildFlag[j]=numEvtsToBuild;
                   numHitsInEvt[numEvtsToBuild-1]++;
                }
@@ -60,7 +60,7 @@ void buildEvtsFromHitBuf(FILE *out, const uint8_t buildAll){
             //write out hit data
             fwrite(&hitBuf[j],sizeof(yield_hit),1,out);
             /*if(numHitsInEvt[i] > 1){
-               printf(" coinc hit %u, ch: %u, en: %f, t: %f\n",numHitsBuiltInEvt,hitBuf[j].chan & 63U,hitBuf[j].energy,hitBuf[j].timeUs);
+               printf(" coinc hit %u, ch: %u, en: %f, t: %f\n",numHitsBuiltInEvt,hitBuf[j].chan & 63U,hitBuf[j].energy,hitBuf[j].timeNs);
             }*/
          }
       }
@@ -146,7 +146,7 @@ void parseXMLCalFile(char *filename){
 }
 
 float getECal(int val, const uint32_t ch){
-   if(ch >= MAX_YIELD_CH){
+   if((val <= 0)||(ch >= MAX_YIELD_CH)){
       //invalid channel
       return 0.0f;
    }
@@ -476,9 +476,9 @@ int main(int argc, char *argv[]){
                            }
                            yieldHit->energy = getECal(val,8);
                            yieldHit->chan = (uint8_t)(chan & 63U);
-                           yieldHit->timeUs = (float)(dMADC32TimeStamp*1.0E6);
+                           yieldHit->timeNs = dMADC32TimeStamp*1.0E9;
                            //printf("iMADC32Channel: %i\n",iMADC32Channel);
-                           //printf("EVID_MADC32 - ll: %i, ch: %u, en: %f, t: %f\n",iLegacyLevel,yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
+                           //printf("EVID_MADC32 - ll: %i, ch: %u, en: %f, t: %f\n",iLegacyLevel,yieldHit->chan,yieldHit->energy,yieldHit->timeNs);
                            //write data to SMOL file
                            yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
                            addHitToBuf(out,yieldHit); //will automatically build events from hits once the buffer fills up
@@ -546,8 +546,8 @@ int main(int argc, char *argv[]){
                            //aSpectrumCurrent[val] = aSpectrumCurrent[val] + 1.0;   // add only V1785 high range events (1mV/bin)
                            yieldHit->energy = getECal(val,chan);
                            yieldHit->chan = (uint8_t)(chan & 63U);
-                           yieldHit->timeUs = (float)(dTimeStampCurrent*1.0E6);
-                           //printf("EVID_ADC - ch: %u, en: %f, t: %f\n",yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
+                           yieldHit->timeNs = dTimeStampCurrent*1.0E9;
+                           //printf("EVID_ADC - ch: %u, en: %f, t: %f\n",yieldHit->chan,yieldHit->energy,yieldHit->timeNs);
                            //write data to SMOL file
                            yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
                            addHitToBuf(out,yieldHit); //will automatically build events from hits once the buffer fills up

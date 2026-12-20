@@ -79,7 +79,7 @@ typedef struct
 								// bit 6: unused (to differentiate this value from the header)
 								// bit 7: always set, for data validation
 	float energy; // calibrated energy in keV
-	float timeUs; // time of the hit in microseconds
+	double timeNs; // time of the hit in nanoseconds
 	
 }yield_hit;
 

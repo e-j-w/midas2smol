@@ -1,35 +1,35 @@
-M2S_OBJECTS = config.o midas2smol.o midas-format.o grif-format.o \
-          reorder.o default_sort.o
-Y2S_OBJECTS = yield2smol.o yield-midas-format.o
+G2S_OBJECTS = unpackers/config.o unpackers/griffin2smol.o unpackers/midas-format.o unpackers/grif-format.o unpackers/reorder.o unpackers/default_sort.o
+Y2S_OBJECTS = unpackers/yield2smol.o unpackers/yield-midas-format.o
+INC_UNPACK = -I./common -I./unpackers
 
 CFLAGS  = -g -O2
 CC = gcc
 
-all: midas2smol yield2smol
+all: griffin2smol yield2smol
 
-midas2smol: $(M2S_OBJECTS)
-	$(CC) $(CFLAGS) -o $@ $(M2S_OBJECTS) -rdynamic -lz -ldl -lm -lpthread
+griffin2smol: $(G2S_OBJECTS)
+	$(CC) $(CFLAGS) $(INC_UNPACK) -o $@ $(G2S_OBJECTS) -rdynamic -lz -ldl -lm -lpthread
 
 yield2smol: $(Y2S_OBJECTS)
-	$(CC) $(CFLAGS) -o $@ $(Y2S_OBJECTS) -rdynamic -lz -ldl -lm
+	$(CC) $(CFLAGS) $(INC_UNPACK) -o $@ $(Y2S_OBJECTS) -rdynamic -lz -ldl -lm
 
 .c.o:
-	$(CC) -c $(CFLAGS) $<
+	$(CC) $(INC_UNPACK) -c $(CFLAGS) $< -o $@
 
-config.o:       config.c config.h midas2smol.h
-grif-format.o:  grif-format.c midas2smol.h grif-format.h midas-format.h
-midas-format.o: midas-format.c midas2smol.h midas-format.h
-default_sort.o: default_sort.c config.h smol-format.h grif-format.h
-midas2smol.o:   midas2smol.c config.h smol-format.h grif-format.h midas-format.h
-reorder.o:      reorder.c midas2smol.h midas-format.h
-yield-midas-format.o:   yield-midas-format.c yield-midas-format.h
-yield2smol.o:   yield2smol.c smol-format.h yield-midas-format.h
+unpackers/config.o:       unpackers/config.c unpackers/config.h unpackers/griffin2smol.h
+unpackers/grif-format.o:  unpackers/grif-format.c unpackers/griffin2smol.h unpackers/grif-format.h unpackers/midas-format.h
+unpackers/midas-format.o: unpackers/midas-format.c unpackers/griffin2smol.h unpackers/midas-format.h
+unpackers/default_sort.o: unpackers/default_sort.c unpackers/config.h common/smol-format.h unpackers/grif-format.h
+unpackers/griffin2smol.o: unpackers/griffin2smol.c unpackers/config.h common/smol-format.h unpackers/grif-format.h unpackers/midas-format.h
+unpackers/reorder.o:      unpackers/reorder.c unpackers/griffin2smol.h unpackers/midas-format.h
+unpackers/yield-midas-format.o:   unpackers/yield-midas-format.c unpackers/yield-midas-format.h
+unpackers/yield2smol.o:   unpackers/yield2smol.c common/smol-format.h unpackers/yield-midas-format.h
 
-#SOURCES = config.c midas2smol.c midas-format.c grif-format.c \
+#SOURCES = config.c griffin2smol.c midas-format.c grif-format.c \
             reorder.c default_sort.c
 
 clean:
-	rm -f *.o midas2smol
+	rm -f */*.o griffin2smol yield2smol
 
 # if there is a file called "clean", above will fail without this ...
 .PHONY: clean

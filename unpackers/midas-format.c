@@ -5,7 +5,7 @@
 #include <unistd.h>
 #include <math.h>
 
-#include "midas2smol.h"
+#include "griffin2smol.h"
 #include "midas-format.h"
 
 static char recbuf[RECORDSIZE];

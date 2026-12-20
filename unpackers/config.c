@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <ctype.h>
 #include "config.h"
-#include "midas2smol.h"
+#include "griffin2smol.h"
 
 ///////////////////////////////////////////////////////////////////////////
 /////////////////            Config  I/O            ///////////////////////

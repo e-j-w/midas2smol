@@ -8,7 +8,7 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-#include "midas2smol.h"
+#include "griffin2smol.h"
 
 int add_sortfile(char *path);
 int open_next_sortfiles(Sort_status *arg);

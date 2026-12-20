@@ -1,7 +1,7 @@
 /* read midas data files
- set sources=( midas2smol.c midas-format.c grif-format.c config.c reorder.c user_sort.c default_sort.c )
- gcc -g     -o midas2smol $sources -rdynamic -ldl -lm -lpthread
- gcc -g -O3 -o midas2smol $sources -rdynamic -ldl -lm -lpthread
+ set sources=( griffin2smol.c midas-format.c grif-format.c config.c reorder.c user_sort.c default_sort.c )
+ gcc -g     -o griffin2smol $sources -rdynamic -ldl -lm -lpthread
+ gcc -g -O3 -o griffin2smol $sources -rdynamic -ldl -lm -lpthread
 */
 
 #include <stdio.h>
@@ -27,7 +27,7 @@ uint64_t psd_vals[MAX_PSD_VALS];
 int main(int argc, char *argv[])
 {
    if(argc < 3){
-      fprintf(stdout,"  midas2smol midas_file output_SMOL_file config_json\n\n");
+      fprintf(stdout,"  griffin2smol midas_file output_SMOL_file config_json\n\n");
       fprintf(stdout,"    Sorts MIDAS files into the SMOL event list format.\n\n");
       fprintf(stdout,"    MIDAS files are expected to be named using the standard run\n");
       fprintf(stdout,"    and subrun numbering scheme (eg. run29623_000.mid).\n");

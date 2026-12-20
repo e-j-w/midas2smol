@@ -1,6 +1,8 @@
 #ifndef SMOLFMT_H
 #define SMOLFMT_H
 
+#include <stdint.h> //allows uint8_t and similiar types
+
 // structs defining the SMOL event list format used by Jonathan for sorting data,
 // which can then be processed by external sort codes
 
@@ -40,12 +42,12 @@
 	//  ...
 	// (where the number of hpge_hit structs equals evt_header_hpge->numHPGeHits)
 
-// For yield station data, each event contains only one hit, so the remainder of the
-// event list file only contains yield_hit structs written sequentially to disk
+// For yield station data, if the event contains more than one hit, it will start
+// with a header uint8_t containing the number of hits in bits 0-5, with bit 6 set
+// and bit 7 unset for validation.
+// The event will then consist of yield_hit struct(s) for each hit.
 
 //File extension: .smol
-
-#include <stdint.h> //allows uint8_t and similiar types
 
 #define MAX_EVT_HIT 64
 

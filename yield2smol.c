@@ -7,10 +7,98 @@
 
 // ISAC yield station MIDAS file unpacker
 // this is based off of the original yield station codes
-// by P. Kunz, converted to C with the ROOT interface
-// stripped out
+// by P. Kunz, converted to C by J. Williams, with the 
+// ROOT interface stripped out
 
-float getECal(int val, uint32_t ch){
+// buildAll flag should be used at the end of the run
+// otherwise, we only events starting in the first half
+// of the buffer, in an attempt to avoid cutting off
+// hits that aren't in the buffer yet
+void buildEvtsFromHitBuf(FILE *out, const uint8_t buildAll){
+   
+   uint16_t numEvtsToBuild = 0;
+   memset(hitBuildFlag,0,sizeof(hitBuildFlag));
+   memset(numHitsInEvt,0,sizeof(numHitsInEvt));
+
+   //search buffer for coincident hits and flag them
+   for(int i=0; i<numHitsinBuf; i++){
+      if((buildAll == 0)&&(i>=(numHitsinBuf/2))){
+         break;
+      }
+      if(hitBuildFlag[i] == 0){
+         //build this hit and coincident hits into an event
+         numEvtsToBuild++;
+         if(numEvtsToBuild > MAX_EVTS_IN_BUF){
+            break;
+         }
+         hitBuildFlag[i]=numEvtsToBuild;
+         numHitsInEvt[numEvtsToBuild-1]++;
+         for(int j=i+1; j<numHitsinBuf; j++){
+            if(hitBuildFlag[j] == 0){
+               if(fabs(hitBuf[j].timeUs - hitBuf[i].timeUs) < EVT_BUILD_WINDOW){
+                  hitBuildFlag[j]=numEvtsToBuild;
+                  numHitsInEvt[numEvtsToBuild-1]++;
+               }
+            }
+         }
+      }
+   }
+
+   //build flagged hits into events and write them to the output file
+   uint8_t numHitsBuiltInEvt;
+   for(int i=0; i<numEvtsToBuild; i++){
+      numHitsBuiltInEvt = 0;
+      if(numHitsInEvt[i] > 1){
+         //write out the hit counter
+         uint8_t hitCtr = (uint8_t)(numHitsInEvt[i] & 63U);
+         hitCtr |= (uint8_t)(1U << 6); //validation bit
+         fwrite(&hitCtr,sizeof(uint8_t),1,out);
+      }
+      for(int j=0; j<numHitsinBuf; j++){
+         if(hitBuildFlag[j] == i+1){
+            numHitsBuiltInEvt++;
+            //write out hit data
+            fwrite(&hitBuf[j],sizeof(yield_hit),1,out);
+            /*if(numHitsInEvt[i] > 1){
+               printf(" coinc hit %u, ch: %u, en: %f, t: %f\n",numHitsBuiltInEvt,hitBuf[j].chan & 63U,hitBuf[j].energy,hitBuf[j].timeUs);
+            }*/
+         }
+      }
+      if(numHitsBuiltInEvt != numHitsInEvt[i]){
+         printf("ERROR: mismatch in number of hits built into event (%u) vs. expected (%u).\n",numHitsBuiltInEvt,numHitsInEvt[i]);
+         exit(0);
+      }
+      numSortedEvts++;
+   }
+
+   //clear built hits from the buffer
+   for(int i=0; i<numHitsinBuf; i++){
+      if(hitBuildFlag[i] != 0){
+         for(int j=i; j<(numHitsinBuf-1); j++){
+            hitBuildFlag[j] = hitBuildFlag[j+1];
+            memcpy(&hitBuf[j],&hitBuf[j+1],sizeof(yield_hit));
+         }
+         memset(&hitBuf[numHitsinBuf-1],0,sizeof(yield_hit));
+         hitBuildFlag[numHitsinBuf-1]=0;
+         numHitsinBuf--;
+      }
+   }
+}
+
+void addHitToBuf(FILE *out, yield_hit *hit){
+   if(numHitsinBuf >= HIT_BUFSIZE){
+      buildEvtsFromHitBuf(out,0);
+   }
+   if(numHitsinBuf >= HIT_BUFSIZE){
+      printf("ERROR: buffer overflow even after building events.\n");
+      exit(0);
+   }else{
+      memcpy(&hitBuf[numHitsinBuf],hit,sizeof(yield_hit));
+      numHitsinBuf++;
+   }
+}
+
+float getECal(int val, const uint32_t ch){
    if(ch >= MAX_YIELD_CH){
       //invalid channel
       return 0.0f;
@@ -20,8 +108,8 @@ float getECal(int val, uint32_t ch){
 }
 
 FILE *inp, *out;
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]){
+
    if(argc < 3){
       fprintf(stdout,"  yield2smol midas_file output_SMOL_file config_xml\n\n");
       fprintf(stdout,"    Sorts yield station MIDAS files into the\n");
@@ -33,7 +121,7 @@ int main(int argc, char *argv[])
 
    //setup the output file
    out = fopen(argv[2], "wb");
-   uint64_t numSortedEvts = 0U;
+   numSortedEvts = 0U;
    fwrite(&numSortedEvts,sizeof(uint64_t),1,out);
 
    //read input file
@@ -71,6 +159,10 @@ int main(int argc, char *argv[])
          printf("ERROR: could not allocate output hit data struct.\n");
          exit(0);
       }
+
+      //setup hit buffer
+      memset(hitBuf,0,sizeof(hitBuf));
+      numHitsinBuf = 0;
 
       uint32_t iStartTime = 0;
       uint32_t iStopTime = 0;
@@ -322,14 +414,10 @@ int main(int argc, char *argv[])
                            yieldHit->energy = getECal(val,chan);
                            yieldHit->chan = (uint8_t)(chan & 127U);
                            yieldHit->timeUs = (float)(dMADC32TimeStamp*1.0E6);
-                           printf("EVID_MADC32 - ll: %i, ch: %u, en: %f, t: %f\n",iLegacyLevel,yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
+                           //printf("EVID_MADC32 - ll: %i, ch: %u, en: %f, t: %f\n",iLegacyLevel,yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
                            //write data to SMOL file
                            yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
-                           fwrite(&yieldHit->chan,sizeof(uint8_t),1,out);
-                           fwrite(&yieldHit->energy,sizeof(float),1,out);
-                           fwrite(&yieldHit->timeUs,sizeof(float),1,out);
-                           numSortedEvts++;
-
+                           addHitToBuf(out,yieldHit); //will automatically build events from hits once the buffer fills up
                            iEventCount++;
                            val = 0;
                            break;
@@ -395,14 +483,10 @@ int main(int argc, char *argv[])
                            yieldHit->energy = getECal(val,chan);
                            yieldHit->chan = (uint8_t)(chan & 127U);
                            yieldHit->timeUs = (float)(dTimeStampCurrent*1.0E6);
-                           printf("EVID_ADC - ch: %u, en: %f, t: %f\n",yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
+                           //printf("EVID_ADC - ch: %u, en: %f, t: %f\n",yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
                            //write data to SMOL file
                            yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
-                           fwrite(&yieldHit->chan,sizeof(uint8_t),1,out);
-                           fwrite(&yieldHit->energy,sizeof(float),1,out);
-                           fwrite(&yieldHit->timeUs,sizeof(float),1,out);
-                           numSortedEvts++;
-
+                           addHitToBuf(out,yieldHit); //will automatically build events from hits once the buffer fills up
                            iEventCount++;
                         }
                      }
@@ -437,6 +521,9 @@ int main(int argc, char *argv[])
       printf("Finished reading file: %s\n",argv[1]);
 
    }
+
+   //build any remaining events in the hit buffer
+   buildEvtsFromHitBuf(out,1);
 
    //finish writing SMOL file
    //number of sorted events in SMOL format can only be 48 bits

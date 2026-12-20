@@ -3,6 +3,7 @@ M2S_OBJECTS = config.o midas2smol.o midas-format.o grif-format.o \
 Y2S_OBJECTS = yield2smol.o yield-midas-format.o
 
 CFLAGS  = -g -O2
+CC = gcc
 
 all: midas2smol yield2smol
 

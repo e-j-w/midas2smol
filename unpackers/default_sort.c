@@ -433,8 +433,9 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
   int i;
 
   // initialize SMOL tree event
-  sorted_evt_hpge *sortedEvt = calloc(1,sizeof(sorted_evt_hpge));
-  sortedEvt->header.numHPGeHits = 0;
+  evt_header_hpge *sortedEvtHeader = (evt_header_hpge*)calloc(1,sizeof(evt_header_hpge));
+  hpge_hit *sortedEvtHit[MAX_EVT_HIT];
+  sortedEvtHeader->numHPGeHits = 0;
 
   for(i=win_idx; ; i++){
     
@@ -468,7 +469,7 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
             //^no pileup (will want to include pileup correction later)
             int c1 = crystal_table[ptr->chan];
             if( c1 >= 0 && c1 < 64){
-              if(sortedEvt->header.numHPGeHits >= MAX_EVT_HIT){
+              if(sortedEvtHeader->numHPGeHits >= MAX_EVT_HIT){
                 fprintf(stderr,"WARNING: too many hits in win_idx %i, frag_idx %i\n",win_idx,frag_idx);
                 break;
               }
@@ -477,14 +478,17 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
                 
                 //Handle energy and position
                 //printf("Energy: %f\n",ptr->ecal);
-                sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].energy = ptr->ecal;
-                sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core = (uint8_t)(c1);
-                if(sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core >= 64){
-                  fprintf(stderr,"WARNING: invalid GRIFFIN core: %u",sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core);
+                if(sortedEvtHit[sortedEvtHeader->numHPGeHits] == NULL){
+                  sortedEvtHit[sortedEvtHeader->numHPGeHits] = (hpge_hit*)calloc(1,sizeof(hpge_hit));
+                }
+                sortedEvtHit[sortedEvtHeader->numHPGeHits]->energy = ptr->ecal;
+                sortedEvtHit[sortedEvtHeader->numHPGeHits]->core = (uint8_t)(c1);
+                if(sortedEvtHit[sortedEvtHeader->numHPGeHits]->core >= 64){
+                  fprintf(stderr,"WARNING: invalid GRIFFIN core: %u",sortedEvtHit[sortedEvtHeader->numHPGeHits]->core);
                   break;
                 }
                 if(ptr->pu_class != PU_SINGLE_HIT){
-                  sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core |= (uint8_t)((uint8_t)(1) << 7); //set pileup flag
+                  sortedEvtHit[sortedEvtHeader->numHPGeHits]->core |= (uint8_t)((uint8_t)(1) << 7); //set pileup flag
                 }
 
                 //Handle timing
@@ -493,51 +497,51 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
                 double CFDDiff = grifT - (double)(ptr->ts)*10.0; //difference between timestamp and CFD corrected time, in ns
                 if(fabs(CFDDiff) > 300.0){
                   //printf("CFD fail, diff: %f\n",CFDDiff);
-                  sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core |= (uint8_t)((uint8_t)(1) << 6); //set CFD fail flag
+                  sortedEvtHit[sortedEvtHeader->numHPGeHits]->core |= (uint8_t)((uint8_t)(1) << 6); //set CFD fail flag
                   grifT = (double)(ptr->ts)*10.0; //use timestamp time if the CFD fails
                 }
                 //printf("time: %f\n",grifT);
 
                 if(grifT > 0.0){
-                  if(sortedEvt->header.evtTimeNs == 0){
-                    sortedEvt->header.evtTimeNs = grifT;
+                  if(sortedEvtHeader->evtTimeNs == 0){
+                    sortedEvtHeader->evtTimeNs = grifT;
                     firstHitTs = ptr->ts;
                   }
-                  sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeOffsetNs = (float)(grifT - sortedEvt->header.evtTimeNs);
+                  sortedEvtHit[sortedEvtHeader->numHPGeHits]->timeOffsetNs = (float)(grifT - sortedEvtHeader->evtTimeNs);
                   
                   int tsDiff = (int)(ptr->ts - firstHitTs);
                   if(tsDiff < 0){
                     printf("Negative timestamp difference:\n",firstHitTs);
                     printf("  Hit 0: %lu\n",firstHitTs);
-                    printf("  Hit %i: %lu\n",sortedEvt->header.numHPGeHits,ptr->ts);
-                    sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].tsDiff = 255U;
+                    printf("  Hit %i: %lu\n",sortedEvtHeader->numHPGeHits,ptr->ts);
+                    sortedEvtHit[sortedEvtHeader->numHPGeHits]->tsDiff = 255U;
                   }else if(tsDiff <= 255){
-                    sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].tsDiff = (uint8_t)(tsDiff);
+                    sortedEvtHit[sortedEvtHeader->numHPGeHits]->tsDiff = (uint8_t)(tsDiff);
                   }else{
                     printf("Timestamp difference exceeding 255:\n",firstHitTs);
                     printf("  Hit 0: %lu\n",firstHitTs);
-                    printf("  Hit %i: %lu\n",sortedEvt->header.numHPGeHits,ptr->ts);
-                    sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].tsDiff = 255U;
+                    printf("  Hit %i: %lu\n",sortedEvtHeader->numHPGeHits,ptr->ts);
+                    sortedEvtHit[sortedEvtHeader->numHPGeHits]->tsDiff = 255U;
                   }
                   //printf("tsDiff: %i\n",tsDiff);
 
                   //filter out duplicate data
                   uint8_t dupFound = 0;
-                  for(int i = 0; i<sortedEvt->header.numHPGeHits;i++){
-                    if((sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core & 63U) == (sortedEvt->hpgeHit[i].core & 63U)){
-                      if(fabs(sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeOffsetNs - sortedEvt->hpgeHit[i].timeOffsetNs) < 200.0){
+                  for(int i = 0; i<sortedEvtHeader->numHPGeHits;i++){
+                    if((sortedEvtHit[sortedEvtHeader->numHPGeHits]->core & 63U) == (sortedEvtHit[i]->core & 63U)){
+                      if(fabs(sortedEvtHit[sortedEvtHeader->numHPGeHits]->timeOffsetNs - sortedEvtHit[i]->timeOffsetNs) < 200.0){
                         dupFound = 1; //duplicate hit found
                       }
                     }
-                    /*if(fabs(sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeOffsetNs - sortedEvt->hpgeHit[i].timeOffsetNs) < 1.0){
-                      printf("  hit: %u, core: %u, time: %f ns, offset: %f ns\n",i,sortedEvt->hpgeHit[i].core,sortedEvt->header.evtTimeNs + sortedEvt->hpgeHit[i].timeOffsetNs,sortedEvt->hpgeHit[i].timeOffsetNs);
-                      printf("  hit: %u, core: %u, time: %f ns, offset: %f ns\n",sortedEvt->header.numHPGeHits,sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core,sortedEvt->header.evtTimeNs + sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeOffsetNs,sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].timeOffsetNs);
+                    /*if(fabs(sortedEvtHit[sortedEvtHeader->numHPGeHits].timeOffsetNs - sortedEvtHit[i]->timeOffsetNs) < 1.0){
+                      printf("  hit: %u, core: %u, time: %f ns, offset: %f ns\n",i,sortedEvtHit[i]->core,sortedEvtHeader->evtTimeNs + sortedEvtHit[i]->timeOffsetNs,sortedEvtHit[i]->timeOffsetNs);
+                      printf("  hit: %u, core: %u, time: %f ns, offset: %f ns\n",sortedEvtHeader->numHPGeHits,sortedEvtHit[sortedEvtHeader->numHPGeHits].core,sortedEvtHeader->evtTimeNs + sortedEvtHit[sortedEvtHeader->numHPGeHits].timeOffsetNs,sortedEvtHit[sortedEvtHeader->numHPGeHits].timeOffsetNs);
                     }*/
                   }
                   if(dupFound == 0){
                     //hit is not a duplicate, so store it
-                    //printf("passed hit: %u, core: %u, energy: %0.3f, suppress: %i, ts: %li, cfd: %i, time: %0.2f ns\n",sortedEvt->header.numHPGeHits,sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].core,sortedEvt->hpgeHit[sortedEvt->header.numHPGeHits].energy,ptr->suppress,ptr->ts,ptr->cfd,grifT);
-                    sortedEvt->header.numHPGeHits++;
+                    //printf("passed hit: %u, core: %u, energy: %0.3f, suppress: %i, ts: %li, cfd: %i, time: %0.2f ns\n",sortedEvtHeader->numHPGeHits,sortedEvtHit[sortedEvtHeader->numHPGeHits].core,sortedEvtHit[sortedEvtHeader->numHPGeHits].energy,ptr->suppress,ptr->ts,ptr->cfd,grifT);
+                    sortedEvtHeader->numHPGeHits++;
                   }
                 }
                 
@@ -550,7 +554,7 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
         break; // outer-switch-case-GE
       case SUBSYS_BGO:
         //at least one suppressor fired
-        sortedEvt->header.metadata |= (uint8_t)(1U << 1);
+        sortedEvtHeader->metadata |= (uint8_t)(1U << 1);
         break;
       default:
         break; // Unrecognized or unprocessed subsys type
@@ -560,26 +564,38 @@ uint8_t fill_smol_entry(FILE *out, const int win_idx, const int frag_idx)
     if( i==frag_idx ){ break; }
   }
   
-  if((sortedEvt->header.numHPGeHits > 0)&&(sortedEvt->header.numHPGeHits <= MAX_EVT_HIT)){
+  if((sortedEvtHeader->numHPGeHits > 0)&&(sortedEvtHeader->numHPGeHits <= MAX_EVT_HIT)){
 
     //finalize sorted event data
-    sortedEvt->header.metadata |= (uint8_t)(1U << 7); //set data validation bit
+    sortedEvtHeader->metadata |= (uint8_t)(1U << 7); //set data validation bit
 
     //write sorted event to SMOL tree
-    fwrite(&sortedEvt->header,sizeof(evt_header_hpge),1,out);
+    fwrite(&sortedEvtHeader,sizeof(evt_header_hpge),1,out);
     //write hits
-    for(uint8_t j = 0; j<sortedEvt->header.numHPGeHits;j++){
-      fwrite(&sortedEvt->hpgeHit[j].timeOffsetNs,sizeof(float),1,out);
-      fwrite(&sortedEvt->hpgeHit[j].energy,sizeof(float),1,out);
-      fwrite(&sortedEvt->hpgeHit[j].tsDiff,sizeof(uint8_t),1,out);
-      fwrite(&sortedEvt->hpgeHit[j].core,sizeof(uint8_t),1,out);
-      //fprintf(stdout,"Hit %u - core: %u, energy: %0.2f, time offset: %0.2f, win: %i, frag: %i\n",j,sortedEvt->hpgeHit[j].core,(double)sortedEvt->hpgeHit[j].energy,(double)sortedEvt->hpgeHit[j].timeOffsetNs,win_idx,frag_idx);
+    for(uint8_t j = 0; j<sortedEvtHeader->numHPGeHits;j++){
+      if(sortedEvtHit[j] != NULL){
+        fwrite(&sortedEvtHit[j]->timeOffsetNs,sizeof(float),1,out);
+        fwrite(&sortedEvtHit[j]->energy,sizeof(float),1,out);
+        fwrite(&sortedEvtHit[j]->tsDiff,sizeof(uint8_t),1,out);
+        fwrite(&sortedEvtHit[j]->core,sizeof(uint8_t),1,out);
+        //fprintf(stdout,"Hit %u - core: %u, energy: %0.2f, time offset: %0.2f, win: %i, frag: %i\n",j,sortedEvtHit[j]->core,(double)sortedEvtHit[j]->energy,(double)sortedEvtHit[j]->timeOffsetNs,win_idx,frag_idx);
+      }
     }
-    free(sortedEvt);
+    free(sortedEvtHeader);
+    for(int i=0; i<MAX_EVT_HIT; i++){
+      if(sortedEvtHit[i] != NULL){
+        free(sortedEvtHit[i]);
+      }
+    }
     return 1; //sorted an event
   }
 
-  free(sortedEvt);
+  free(sortedEvtHeader);
+  for(int i=0; i<MAX_EVT_HIT; i++){
+    if(sortedEvtHit[i] != NULL){
+      free(sortedEvtHit[i]);
+    }
+  }
   return 0;
   
 }

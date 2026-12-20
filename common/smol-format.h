@@ -73,26 +73,43 @@ typedef struct
 								// bit 7: pileup flag (in case we want to discard pileup later)
 }hpge_hit;
 
-//struct to hold an event resident in memory,
-//not used in the actual file written to disk
 typedef struct
 {
-	evt_header_hpge header;
-	hpge_hit hpgeHit[MAX_EVT_HIT]; //non-addback
-}sorted_evt_hpge;
-
-//yield station data detector types
-#define YIELD_HPGE 0
-#define YIELD_SCINT 1
-#define YIELD_PIN 2
-
-typedef struct
-{
-	uint8_t chan; // bits 0-6: detector channel number
+	uint8_t chan; // bits 0-5: detector channel number
+								// bit 6: unused (to differentiate this value from the header)
 								// bit 7: always set, for data validation
 	float energy; // calibrated energy in keV
 	float timeUs; // time of the hit in microseconds
 	
 }yield_hit;
+
+
+//structs to hold an event resident in memory,
+//not used in the actual file written to disk
+
+typedef struct
+{
+	uint8_t chan; // detector channel number
+	float energy; // calibrated energy in keV
+	double timeNs; // time of the hit in microseconds
+	uint8_t tsDiff; // passthrough from hpge_hit
+	
+}detector_hit;
+
+typedef struct
+{
+	uint8_t numHPGeHits; // number of HPGe array hits
+	uint8_t numScintHits; //number of scintillator hits
+	uint8_t metadata; // passthrough from evt_header_hpge
+}evt_header;
+
+//struct to hold an event resident in memory,
+//not used in the actual file written to disk
+typedef struct
+{
+	evt_header header;
+	detector_hit hpgeHit[MAX_EVT_HIT]; //HPGe, non-addback
+	detector_hit scintHit[MAX_EVT_HIT]; //scintillator
+}sorted_evt;
 
 #endif

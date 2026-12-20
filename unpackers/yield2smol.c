@@ -151,6 +151,7 @@ float getECal(int val, const uint32_t ch){
       return 0.0f;
    }
    double dVal = (double)val;
+   dVal += ((double)(rand()) / (double)(RAND_MAX)); //smooth ADC values
    return (float)(yieldCalPar[ch][0] + yieldCalPar[ch][1]*dVal + yieldCalPar[ch][2]*dVal*dVal);
 }
 
@@ -473,9 +474,10 @@ int main(int argc, char *argv[]){
                                  
                               }
                            }
-                           yieldHit->energy = getECal(val,chan);
-                           yieldHit->chan = (uint8_t)(chan & 127U);
+                           yieldHit->energy = getECal(val,8);
+                           yieldHit->chan = (uint8_t)(chan & 63U);
                            yieldHit->timeUs = (float)(dMADC32TimeStamp*1.0E6);
+                           //printf("iMADC32Channel: %i\n",iMADC32Channel);
                            //printf("EVID_MADC32 - ll: %i, ch: %u, en: %f, t: %f\n",iLegacyLevel,yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
                            //write data to SMOL file
                            yieldHit->chan |= (uint8_t)(1U << 7); //set data validation bit
@@ -543,7 +545,7 @@ int main(int argc, char *argv[]){
                         if(!range) {
                            //aSpectrumCurrent[val] = aSpectrumCurrent[val] + 1.0;   // add only V1785 high range events (1mV/bin)
                            yieldHit->energy = getECal(val,chan);
-                           yieldHit->chan = (uint8_t)(chan & 127U);
+                           yieldHit->chan = (uint8_t)(chan & 63U);
                            yieldHit->timeUs = (float)(dTimeStampCurrent*1.0E6);
                            //printf("EVID_ADC - ch: %u, en: %f, t: %f\n",yieldHit->chan,yieldHit->energy,yieldHit->timeUs);
                            //write data to SMOL file
@@ -579,6 +581,10 @@ int main(int argc, char *argv[]){
          }
          
       }
+
+      free(midasEvent);
+      free(pRunInfo);
+      free(yieldHit);
 
       printf("Finished reading file: %s\n",argv[1]);
 

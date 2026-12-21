@@ -2,17 +2,17 @@
 
 Codes for unpacking MIDAS files directly to SMOL event list files (a minimal-filesize data format used in my [sort codes](https://github.com/e-j-w/GreasySortCodes)). Various bugs are known and the code is an active warzone, user beware.
 
-
-
 The GRIFFIN unpacker `griffin2smol` is based on [grif-replay](https://github.com/GRIFFINCollaboration/grif-replay) by Chris Pearson and Adam Garnsworthy, with my own amateur hour modifications. The yield station unpacker `yield2smol` is based on code provided by P. Kunz.
 
 ## Usage
 
-Compile the code using `make -j`.
+Compile the codes using `make -j`.
 
-Some sort codes require the [ROOT framework](https://root.cern.ch/) to be installed. To skip these, run `make no_root -j`.
+Some optional sort codes require the [ROOT framework](https://root.cern.ch/) to be installed. To skip these, run `make no_root -j`.
 
-### GRIFFIN
+### Unpacking MIDAS files
+
+#### GRIFFIN
 
 ```
 griffin2smol midas_file output_SMOL_file config_json
@@ -21,7 +21,7 @@ griffin2smol midas_file output_SMOL_file config_json
 - `output_SMOL_file` is the event list file to save to disk, which should have the `.smol` file extension.
 - `config_json` is the configuration file (in the same JSON format used by grif-replay) which contains pileup correction parameters etc. If no configuration file is specified, the default filename `last.json` is assumed. If the specified configuration file doesn't exist, it will be created.
 
-### Yield station
+#### Yield station
 
 ```
 yield2smol midas_file output_SMOL_file calibration_xml

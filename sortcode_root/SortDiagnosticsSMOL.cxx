@@ -27,10 +27,12 @@ void WriteData(const char* outName){
   timingList->Write();
   myfile->cd();
 
-  TDirectory *hpgehpgedir = myfile->mkdir("HPGe_HPGe");
-  hpgehpgedir->cd();
-  hpgehpgeList->Write();
-  myfile->cd();
+  if((smolVersion == HPGE_ONLY)||(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS)){
+    TDirectory *hpgehpgedir = myfile->mkdir("HPGe_HPGe");
+    hpgehpgedir->cd();
+    hpgehpgeList->Write();
+    myfile->cd();
+  }
 
   myfile->Write();
   myfile->Close();
@@ -51,18 +53,18 @@ void SortData(const char *sfile){
   uint64_t smolCompat = 0;
   smolCompat |= (uint64_t)(1ULL << HPGE_ONLY);
   smolCompat |= (uint64_t)(1ULL << HPGE_ONLY_WITH_PILEUP_CTRS);
-  //smolCompat |= (uint64_t)(1ULL << YIELD_STATION);
+  smolCompat |= (uint64_t)(1ULL << YIELD_STATION);
   
   uint64_t sentries = 0U;
   fread(&sentries,sizeof(uint64_t),1,inp);
-  uint64_t smolVersion = (uint64_t)(sentries >> 48);
+  smolVersion = (uint64_t)(sentries >> 48);
 
   if(checkSMOLCompat(smolCompat, smolVersion)==0){
     fclose(inp);
     exit(-1);
   }
 
-  InitialiseHistsIfNeeded(smolVersion);
+  InitialiseHistsIfNeeded();
 
   if(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS){
     uint64_t pileupCtrs[16];
@@ -98,90 +100,105 @@ void SortData(const char *sfile){
     for (int hpgeHitInd = 0; hpgeHitInd < sortedEvt.header.numHPGeHits; hpgeHitInd++){
       if(sortedEvt.hpgeHit[hpgeHitInd].energy > MIN_HPGE_EAB){
         hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy);
-        hpgeE_ANum->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U, sortedEvt.hpgeHit[hpgeHitInd].energy);
+        hpgeE_hpgeT->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd].timeNs*1.0E-9);
+        if((smolVersion == HPGE_ONLY)||(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS)){
+          hpgeE_ANum->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U, sortedEvt.hpgeHit[hpgeHitInd].energy);
+        }
       }
     }
 
     //evaluate non-addback timing conditions
-    uint8_t sameEvtCtr = 0;
-    for(int hpgeHitInd = 0; hpgeHitInd < sortedEvt.header.numHPGeHits; hpgeHitInd++){
+    if((smolVersion == HPGE_ONLY)||(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS)){
+      uint8_t sameEvtCtr = 0;
+      for(int hpgeHitInd = 0; hpgeHitInd < sortedEvt.header.numHPGeHits; hpgeHitInd++){
 
-      if(sortedEvt.hpgeHit[hpgeHitInd].energy > MIN_HPGE_EAB){
+        if(sortedEvt.hpgeHit[hpgeHitInd].energy > MIN_HPGE_EAB){
 
-        //TIG-TIG timing, position, and energy
-        for(int hpgeHitInd2 = hpgeHitInd+1; hpgeHitInd2 < sortedEvt.header.numHPGeHits; hpgeHitInd2++){
-          if(sortedEvt.hpgeHit[hpgeHitInd2].energy > MIN_HPGE_EAB){
-            Double_t tDiff = sortedEvt.hpgeHit[hpgeHitInd2].timeNs - sortedEvt.hpgeHit[hpgeHitInd].timeNs;
-            Int_t tDiffTS = (Int_t)(sortedEvt.hpgeHit[hpgeHitInd2].tsDiff) - (Int_t)(sortedEvt.hpgeHit[hpgeHitInd].tsDiff);
-            /*if(tDiff >= 0.0f && tDiff <= 1.0f){
-              sameEvtCtr++;
-              if(sameEvtCtr > 2){
-                printf("tDiff: %f, event %li hits %i and %i\n",tDiff,jentry,hpgeHitInd,hpgeHitInd2);
-                for(int hpgeHitInd3 = 0; hpgeHitInd3 < sortedEvt.header.numHPGeHits; hpgeHitInd3++){
-                  printf(" hit %i - time: %f, evt time: %f offset: %f, energy: %f, core: %u\n",hpgeHitInd3,sortedEvt.hpgeHit[hpgeHitInd3].timeNs,sortedEvt.header.evtTimeNs,sortedEvt.hpgeHit[hpgeHitInd3].timeOffsetNs,sortedEvt.hpgeHit[hpgeHitInd3].energy,sortedEvt.hpgeHit[hpgeHitInd3].chan & 63U);
-                  if(sortedEvt.hpgeHit[hpgeHitInd3].timeNs > 1.0E19){
-                    getc(stdin);
+          //TIG-TIG timing, position, and energy
+          for(int hpgeHitInd2 = hpgeHitInd+1; hpgeHitInd2 < sortedEvt.header.numHPGeHits; hpgeHitInd2++){
+            if(sortedEvt.hpgeHit[hpgeHitInd2].energy > MIN_HPGE_EAB){
+              Double_t tDiff = sortedEvt.hpgeHit[hpgeHitInd2].timeNs - sortedEvt.hpgeHit[hpgeHitInd].timeNs;
+              Int_t tDiffTS = (Int_t)(sortedEvt.hpgeHit[hpgeHitInd2].tsDiff) - (Int_t)(sortedEvt.hpgeHit[hpgeHitInd].tsDiff);
+              /*if(tDiff >= 0.0f && tDiff <= 1.0f){
+                sameEvtCtr++;
+                if(sameEvtCtr > 2){
+                  printf("tDiff: %f, event %li hits %i and %i\n",tDiff,jentry,hpgeHitInd,hpgeHitInd2);
+                  for(int hpgeHitInd3 = 0; hpgeHitInd3 < sortedEvt.header.numHPGeHits; hpgeHitInd3++){
+                    printf(" hit %i - time: %f, evt time: %f offset: %f, energy: %f, core: %u\n",hpgeHitInd3,sortedEvt.hpgeHit[hpgeHitInd3].timeNs,sortedEvt.header.evtTimeNs,sortedEvt.hpgeHit[hpgeHitInd3].timeOffsetNs,sortedEvt.hpgeHit[hpgeHitInd3].energy,sortedEvt.hpgeHit[hpgeHitInd3].chan & 63U);
+                    if(sortedEvt.hpgeHit[hpgeHitInd3].timeNs > 1.0E19){
+                      getc(stdin);
+                    }
                   }
                 }
+              }*/
+              
+              hpgeT_hpgeT_le->Fill(tDiffTS);
+              hpgeT_hpgeT->Fill(tDiff);
+              hpgeT_hpgeT_le_pos->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiffTS);
+              hpgeT_hpgeT_pos->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
+              hpgeE_hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+              hpgeE_hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
+              hpgePos_hpgePos->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,sortedEvt.hpgeHit[hpgeHitInd2].chan & 63U);
+              if(fabs(sortedEvt.hpgeHit[hpgeHitInd2].energy - sortedEvt.hpgeHit[hpgeHitInd].energy) < 0.1){
+                hpgePos_hpgePos_lowEDiff->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,sortedEvt.hpgeHit[hpgeHitInd2].chan & 63U);
               }
-            }*/
-            
-            hpgeT_hpgeT_le->Fill(tDiffTS);
-            hpgeT_hpgeT->Fill(tDiff);
-            hpgeT_hpgeT_le_pos->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiffTS);
-            hpgeT_hpgeT_pos->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
-            hpgeE_hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-            hpgeE_hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
-            hpgePos_hpgePos->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,sortedEvt.hpgeHit[hpgeHitInd2].chan & 63U);
-            if(fabs(sortedEvt.hpgeHit[hpgeHitInd2].energy - sortedEvt.hpgeHit[hpgeHitInd].energy) < 0.1){
-              hpgePos_hpgePos_lowEDiff->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,sortedEvt.hpgeHit[hpgeHitInd2].chan & 63U);
-            }
-            if((!(sortedEvt.hpgeHit[hpgeHitInd].chan & ((uint8_t)(1) << 7)))&&(!(sortedEvt.hpgeHit[hpgeHitInd2].chan & ((uint8_t)(1) << 7)))){
-              hpgeT_hpgeT_le_pos_nopileup->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiffTS);
-              hpgeT_hpgeT_pos_nopileup->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
-            }
-            hpgeT_hpgeT_EDiff->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy - sortedEvt.hpgeHit[hpgeHitInd].energy);
-            hpgeT_hpgeT_hpgeE->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
-            hpgeT_hpgeT_hpgeE->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-            hpgeT_hpgeT_hpgeTotalE->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy + sortedEvt.hpgeHit[hpgeHitInd2].energy);
-            hpgeT_hpgeT_le_hpgeE->Fill(tDiffTS,sortedEvt.hpgeHit[hpgeHitInd].energy);
-            hpgeT_hpgeT_le_hpgeE->Fill(tDiffTS,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-            hpgeT_hpgeT_le_hpgeTotalE->Fill(tDiffTS,sortedEvt.hpgeHit[hpgeHitInd].energy + sortedEvt.hpgeHit[hpgeHitInd2].energy);
-            if((sortedEvt.hpgeHit[hpgeHitInd].chan & ((uint8_t)1 << 6)) && (sortedEvt.hpgeHit[hpgeHitInd2].chan & ((uint8_t)1 << 6))){
-              hpgeT_hpgeT_hpgeE_2CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
-              hpgeT_hpgeT_hpgeE_2CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-              hpgeT_hpgeT_pos_2CFDfail->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
-            }else if((sortedEvt.hpgeHit[hpgeHitInd].chan & ((uint8_t)1 << 6)) || (sortedEvt.hpgeHit[hpgeHitInd2].chan & ((uint8_t)1 << 6))){
-              hpgeT_hpgeT_hpgeE_1CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
-              hpgeT_hpgeT_hpgeE_1CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-              hpgeT_hpgeT_pos_1CFDfail->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
-            }else{
-              hpgeT_hpgeT_hpgeE_NoCFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
-              hpgeT_hpgeT_hpgeE_NoCFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-              hpgeT_hpgeT_pos_NoCFDfail->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
-            }
-            if((tDiff >= hpgehpgeTGate[0])&&(tDiff <= hpgehpgeTGate[1])){
-              hpgeT_hpgeT_tsep->Fill(tDiff);
-              hpgeE_hpgeE_tsep->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-              hpgeE_hpgeE_tsep->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
-              if(sortedEvt.header.numHPGeHits == 2){
-                hpgeT_hpgeT_tsepmult2->Fill(tDiff);
-                hpgeE_hpgeE_tsepmult2->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-                hpgeE_hpgeE_tsepmult2->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
+              if((!(sortedEvt.hpgeHit[hpgeHitInd].chan & ((uint8_t)(1) << 7)))&&(!(sortedEvt.hpgeHit[hpgeHitInd2].chan & ((uint8_t)(1) << 7)))){
+                hpgeT_hpgeT_le_pos_nopileup->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiffTS);
+                hpgeT_hpgeT_pos_nopileup->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
               }
-            }
-            if((tDiffTS >= hpgehpgeTSGate[0])&&(tDiffTS <= hpgehpgeTSGate[1])){
-              hpgeT_hpgeT_tsep_ts->Fill(tDiffTS);
-            }
-            
-            if((tDiff >= hpgehpgeTRandGate[0])&&(tDiff <= hpgehpgeTRandGate[1])){
-              hpgeT_hpgeT_tseprand->Fill(tDiff);
-              hpgeE_hpgeE_tseprand->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
-              hpgeE_hpgeE_tseprand->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
+              hpgeT_hpgeT_EDiff->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy - sortedEvt.hpgeHit[hpgeHitInd].energy);
+              hpgeT_hpgeT_hpgeE->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
+              hpgeT_hpgeT_hpgeE->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+              hpgeT_hpgeT_hpgeTotalE->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy + sortedEvt.hpgeHit[hpgeHitInd2].energy);
+              hpgeT_hpgeT_le_hpgeE->Fill(tDiffTS,sortedEvt.hpgeHit[hpgeHitInd].energy);
+              hpgeT_hpgeT_le_hpgeE->Fill(tDiffTS,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+              hpgeT_hpgeT_le_hpgeTotalE->Fill(tDiffTS,sortedEvt.hpgeHit[hpgeHitInd].energy + sortedEvt.hpgeHit[hpgeHitInd2].energy);
+              if((sortedEvt.hpgeHit[hpgeHitInd].chan & ((uint8_t)1 << 6)) && (sortedEvt.hpgeHit[hpgeHitInd2].chan & ((uint8_t)1 << 6))){
+                hpgeT_hpgeT_hpgeE_2CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
+                hpgeT_hpgeT_hpgeE_2CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+                hpgeT_hpgeT_pos_2CFDfail->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
+              }else if((sortedEvt.hpgeHit[hpgeHitInd].chan & ((uint8_t)1 << 6)) || (sortedEvt.hpgeHit[hpgeHitInd2].chan & ((uint8_t)1 << 6))){
+                hpgeT_hpgeT_hpgeE_1CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
+                hpgeT_hpgeT_hpgeE_1CFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+                hpgeT_hpgeT_pos_1CFDfail->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
+              }else{
+                hpgeT_hpgeT_hpgeE_NoCFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd].energy);
+                hpgeT_hpgeT_hpgeE_NoCFDfail->Fill(tDiff,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+                hpgeT_hpgeT_pos_NoCFDfail->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U,tDiff);
+              }
+              if((tDiff >= hpgehpgeTGate[0])&&(tDiff <= hpgehpgeTGate[1])){
+                hpgeT_hpgeT_tsep->Fill(tDiff);
+                hpgeE_hpgeE_tsep->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+                hpgeE_hpgeE_tsep->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
+                if(sortedEvt.header.numHPGeHits == 2){
+                  hpgeT_hpgeT_tsepmult2->Fill(tDiff);
+                  hpgeE_hpgeE_tsepmult2->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+                  hpgeE_hpgeE_tsepmult2->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
+                }
+              }
+              if((tDiffTS >= hpgehpgeTSGate[0])&&(tDiffTS <= hpgehpgeTSGate[1])){
+                hpgeT_hpgeT_tsep_ts->Fill(tDiffTS);
+              }
+              
+              if((tDiff >= hpgehpgeTRandGate[0])&&(tDiff <= hpgehpgeTRandGate[1])){
+                hpgeT_hpgeT_tseprand->Fill(tDiff);
+                hpgeE_hpgeE_tseprand->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd2].energy);
+                hpgeE_hpgeE_tseprand->Fill(sortedEvt.hpgeHit[hpgeHitInd2].energy,sortedEvt.hpgeHit[hpgeHitInd].energy); //symmetrized
+              }
             }
           }
         }
       }
+    }
+
+    //evaluate HPGe-scintillator timing
+    if(smolVersion == YIELD_STATION){
+      for(int hpgeHitInd = 0; hpgeHitInd < sortedEvt.header.numHPGeHits; hpgeHitInd++){
+        for(int scintHitInd = 0; scintHitInd < sortedEvt.header.numScintHits; scintHitInd++){
+          ys_hpgeT_scintT_hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.scintHit[scintHitInd].timeNs - sortedEvt.hpgeHit[hpgeHitInd].timeNs);
+        }
+      }
+      
     }
 
     if(jentry % 9713 == 0)
@@ -218,7 +235,7 @@ int main(int argc, char **argv)
 
   //theApp=new TApplication("App", &argc, argv);
   histsInitialized = 0;
-  
+  smolVersion = 10000; //set to an invalid version number for now
 
   const char *dot = strrchr(sfile, '.'); //get the file extension
   if(dot==NULL){

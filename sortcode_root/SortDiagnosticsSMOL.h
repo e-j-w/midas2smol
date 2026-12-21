@@ -25,6 +25,7 @@ TList *tiphpgeList;
 
 //Raw HPGe
 TH1D *hpgeE;
+TH2D *hpgeE_hpgeT;
 TH2D *hpgeE_ANum;
 TH1D *hpgeMult;
 
@@ -38,6 +39,7 @@ TH2D *hpgeT_hpgeT_EDiff, *hpgeT_hpgeT_hpgeE, *hpgeT_hpgeT_hpgeE_NoCFDfail, *hpge
 TH2D *hpgeT_hpgeT_le_hpgeE, *hpgeT_hpgeT_le_hpgeTotalE;
 TH2D *hpgeT_hpgeT_le_pos, *hpgeT_hpgeT_pos, *hpgeT_hpgeT_pos_NoCFDfail, *hpgeT_hpgeT_pos_1CFDfail, *hpgeT_hpgeT_pos_2CFDfail;
 TH2D *hpgeT_hpgeT_le_pos_nopileup, *hpgeT_hpgeT_pos_nopileup;
+TH2D *ys_hpgeT_scintT_hpgeE;
 
 //HPGe-HPGe
 TH2I *hpgePos_hpgePos, *hpgePos_hpgePos_lowEDiff;
@@ -46,32 +48,41 @@ TH2D *hpgeE_hpgeE_tsep;
 TH2D *hpgeE_hpgeE_tsepmult2;
 TH2D *hpgeE_hpgeE_tseprand;
 
+uint64_t smolVersion = 0;
 uint8_t histsInitialized = 0;
 
 #endif
 
-void InitialiseHistsIfNeeded(const uint8_t smolVersion){
+void InitialiseHistsIfNeeded(){
 
   if(histsInitialized){
     return; //already initialized
   }
 
   if((smolVersion == HPGE_ONLY)||(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS)){
+    
     printf("Creating lists...\n");
-
     hpgeList = new TList;
     timingList = new TList;
     hpgehpgeList = new TList;
 
     printf("Creating histograms...\n");
     //histogram names shouldn't use spaces, to aid GRSISort-based analysis
-
     //Raw HPGe Spectra
     hpgeE = new TH1D("HPGe_Energy", "HPGe Energy (non-addback)", 16384, 0, 8192);
+    hpgeE->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    hpgeE->GetYaxis()->SetTitle("Counts");
     hpgeList->Add(hpgeE);
+    hpgeE_hpgeT = new TH2D("HPGe_Energy_vs_time", "HPGe Energy vs. Array Number", 4096, 0, 4096, 2048, 0, 64);
+    hpgeE_hpgeT->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    hpgeE_hpgeT->GetYaxis()->SetTitle("time (s)");
+    hpgeList->Add(hpgeE_hpgeT);
     hpgeE_ANum = new TH2D("HPGe_Energy_vs_Array_Number", "HPGe Energy vs. Array Number", 64, 0, 64, 8192, 0, 8192);
+    hpgeE->GetXaxis()->SetTitle("HPGe array channel number");
+    hpgeE->GetYaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeList->Add(hpgeE_ANum);
     hpgeMult = new TH1D("hpgeMult", "HPGe multiplicity (non-addback)", 64, 0, 64);
+    hpgeMult->GetXaxis()->SetTitle("HPGe multiplicity");
     hpgeMult->GetYaxis()->SetTitle("Counts");
     hpgeList->Add(hpgeMult);
 
@@ -180,12 +191,37 @@ void InitialiseHistsIfNeeded(const uint8_t smolVersion){
     hpgeE_hpgeE_tseprand->GetXaxis()->SetTitle("E_{#gamma 1} (keV)");
     hpgeE_hpgeE_tseprand->GetYaxis()->SetTitle("E_{#gamma 2} (keV)");
     hpgehpgeList->Add(hpgeE_hpgeE_tseprand);
+  }else if(smolVersion == YIELD_STATION){
+    printf("Creating lists...\n");
+    hpgeList = new TList;
+    timingList = new TList;
+
+    printf("Creating histograms...\n");
+    //histogram names shouldn't use spaces, to aid GRSISort-based analysis
+    //Raw HPGe Spectra
+    hpgeE = new TH1D("HPGe_Energy", "HPGe Energy (non-addback)", 16384, 0, 8192);
+    hpgeE->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    hpgeE->GetYaxis()->SetTitle("Counts");
+    hpgeList->Add(hpgeE);
+    hpgeE_hpgeT = new TH2D("HPGe_Energy_vs_time", "HPGe Energy vs. Array Number", 4096, 0, 4096, 2048, 0, 64);
+    hpgeE_hpgeT->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    hpgeE_hpgeT->GetYaxis()->SetTitle("time (s)");
+    hpgeList->Add(hpgeE_hpgeT);
+    hpgeMult = new TH1D("hpgeMult", "HPGe multiplicity (non-addback)", 64, 0, 64);
+    hpgeMult->GetXaxis()->SetTitle("HPGe multiplicity");
+    hpgeMult->GetYaxis()->SetTitle("Counts");
+    hpgeList->Add(hpgeMult);
+
+    //Timing spectra
+    ys_hpgeT_scintT_hpgeE = new TH2D("HPGe_scint_time_vs_HPGe_energy", "HPGe-scintillator time vs. HPGe energy", 2048, 0, 4096, 64, 0, 4096);
+    ys_hpgeT_scintT_hpgeE->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    ys_hpgeT_scintT_hpgeE->GetYaxis()->SetTitle("t_{scint} - t_{HPGe} (ns)");
+    timingList->Add(ys_hpgeT_scintT_hpgeE);
+
   }else{
     printf("ERROR: cannot initialize histograms for unknown SMOL file format (%u).\n",smolVersion);
     exit(-1);
   }
-
-  
 
   histsInitialized = 1; //flag so that we don't do this again
 

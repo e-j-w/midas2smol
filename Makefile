@@ -2,10 +2,25 @@ G2S_OBJECTS = unpackers/config.o unpackers/griffin2smol.o unpackers/midas-format
 Y2S_OBJECTS = unpackers/yield2smol.o unpackers/yield-midas-format.o
 INC = -I./common -I./unpackers -I./sortcode
 
-CFLAGS  = -g -O2
-CC = gcc
+ROOT := $(shell command -v root 2> /dev/null)
 
-all: griffin2smol yield2smol EGamma_noAB_mca_SMOL EGamma_YieldStationCoinc_mca_SMOL
+CFLAGS  = -g -O2
+CPPFLAGS = -O2 -Wl,--copy-dt-needed-entries
+ROOTLINKFLAGS = -Wl,--no-as-needed $(shell root-config --cflags --libs --glibs) -L/opt/local/lib
+CC = gcc
+CPP = g++
+
+all: unpackers sortcode sortcode_root
+no_root: unpackers sortcode
+
+# MIDAS unpacker codes
+unpackers: griffin2smol yield2smol
+
+# sortcodes which don't need CERN ROOT
+sortcode: EGamma_noAB_mca_SMOL EGamma_YieldStationCoinc_mca_SMOL
+
+# sortcodes which require CERN ROOT
+sortcode_root: SortDiagnosticsSMOL
 
 griffin2smol: $(G2S_OBJECTS)
 	$(CC) $(CFLAGS) $(INC) -o $@ $(G2S_OBJECTS) -rdynamic -lz -ldl -lm -lpthread
@@ -18,6 +33,9 @@ EGamma_noAB_mca_SMOL: sortcode/EGamma_noAB_mca_SMOL.c sortcode/EGamma_noAB_mca_S
 
 EGamma_YieldStationCoinc_mca_SMOL: sortcode/EGamma_YieldStationCoinc_mca_SMOL.c sortcode/EGamma_YieldStationCoinc_mca_SMOL.h common/smol-format.h common/sort_common.o
 	$(CC) $(CFLAGS) $(INC) sortcode/EGamma_YieldStationCoinc_mca_SMOL.c -o EGamma_YieldStationCoinc_mca_SMOL
+
+SortDiagnosticsSMOL: sortcode_root/SortDiagnosticsSMOL.cxx sortcode_root/SortDiagnosticsSMOL.h common/smol-format.h common/sort_common.o
+	$(CPP) $(ROOTLINKFLAGS) $(CPPFLAGS) $(INC) sortcode_root/SortDiagnosticsSMOL.cxx -o SortDiagnosticsSMOL
 
 .c.o:
 	$(CC) $(INC) -c $(CFLAGS) $< -o $@
@@ -36,7 +54,7 @@ common/sort_common.o:     common/sort_common.c common/sort_common.h common/smol-
             reorder.c default_sort.c
 
 clean:
-	rm -f */*.o griffin2smol yield2smol EGamma_noAB_mca_SMOL EGamma_YieldStationCoinc_mca_SMOL
+	rm -f */*.o griffin2smol yield2smol EGamma_noAB_mca_SMOL EGamma_YieldStationCoinc_mca_SMOL SortDiagnosticsSMOL
 
 # if there is a file called "clean", above will fail without this ...
 .PHONY: clean

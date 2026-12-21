@@ -7,7 +7,7 @@
 
 void WriteData(const char* outName){
 
-  printf("Writing gated histogram to: %s\n", outName);
+  printf("Writing gated histograms to: %s\n", outName);
 
   FILE *out;
   if((out = fopen(outName, "w")) == NULL){ //open the file
@@ -30,7 +30,6 @@ uint64_t SortData(char const *sfile, const double keVPerBin, const uint8_t disca
   smolCompat |= (uint64_t)(1ULL << YIELD_STATION);
 
   uint64_t sentries = 0U;
-  uint64_t pileupCtrs[16];
   fread(&sentries,sizeof(uint64_t),1,inp);
   uint64_t smolVersion = (uint64_t)(sentries >> 48);
 
@@ -73,9 +72,9 @@ uint64_t SortData(char const *sfile, const double keVPerBin, const uint8_t disca
       }
     }
 
-    if (jentry % 1000 == 0)
-      printf("Entry %u of %u, %f%% complete\r", jentry, sentries, 100 * jentry / sentries);
-  } // analysis tree
+    if(jentry % 9713 == 0)
+      printf("Entry %u of %u, %f%% complete\r", jentry, sentries, 100.0 * jentry / sentries);
+  }
 
   printf("Entry %u of %u, 100%% complete\n", sentries, sentries);
   

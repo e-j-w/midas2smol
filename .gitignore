@@ -3,6 +3,7 @@ griffin2smol
 yield2smol
 EGamma_noAB_mca_SMOL
 EGamma_YieldStationCoinc_mca_SMOL
+SortDiagnosticsSMOL
 run_number
 *.mid
 *.json

@@ -10,6 +10,8 @@ The GRIFFIN unpacker `griffin2smol` is based on [grif-replay](https://github.com
 
 Compile the code using `make -j`.
 
+Some sort codes require the [ROOT framework](https://root.cern.ch/) to be installed. To skip these, run `make no_root -j`.
+
 ### GRIFFIN
 
 ```

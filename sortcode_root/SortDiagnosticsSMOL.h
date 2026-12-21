@@ -199,11 +199,11 @@ void InitialiseHistsIfNeeded(){
     printf("Creating histograms...\n");
     //histogram names shouldn't use spaces, to aid GRSISort-based analysis
     //Raw HPGe Spectra
-    hpgeE = new TH1D("HPGe_Energy", "HPGe Energy (non-addback)", 16384, 0, 8192);
+    hpgeE = new TH1D("HPGe_Energy", "HPGe energy (non-addback)", 16384, 0, 8192);
     hpgeE->GetXaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeE->GetYaxis()->SetTitle("Counts");
     hpgeList->Add(hpgeE);
-    hpgeE_hpgeT = new TH2D("HPGe_Energy_vs_time", "HPGe Energy vs. Array Number", 4096, 0, 4096, 2048, 0, 64);
+    hpgeE_hpgeT = new TH2D("HPGe_Energy_vs_time", "HPGe energy vs. time", 4096, 0, 4096, 2048, 0, 512);
     hpgeE_hpgeT->GetXaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeE_hpgeT->GetYaxis()->SetTitle("time (s)");
     hpgeList->Add(hpgeE_hpgeT);

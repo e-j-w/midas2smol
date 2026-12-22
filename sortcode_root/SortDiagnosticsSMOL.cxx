@@ -101,6 +101,9 @@ void SortData(const char *sfile){
       if(sortedEvt.hpgeHit[hpgeHitInd].energy > MIN_HPGE_EAB){
         hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy);
         hpgeE_hpgeT->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd].timeNs*1.0E-9);
+        if(smolVersion == YIELD_STATION){
+          hpgeE_hpgeT_ms->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd].timeNs*1.0E-9);
+        }
         if((smolVersion == HPGE_ONLY)||(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS)){
           hpgeE_ANum->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U, sortedEvt.hpgeHit[hpgeHitInd].energy);
         }

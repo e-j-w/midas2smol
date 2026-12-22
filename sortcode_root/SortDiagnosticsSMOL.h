@@ -25,7 +25,7 @@ TList *tiphpgeList;
 
 //Raw HPGe
 TH1D *hpgeE;
-TH2D *hpgeE_hpgeT;
+TH2D *hpgeE_hpgeT, *hpgeE_hpgeT_ms;
 TH2D *hpgeE_ANum;
 TH1D *hpgeMult;
 
@@ -73,7 +73,7 @@ void InitialiseHistsIfNeeded(){
     hpgeE->GetXaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeE->GetYaxis()->SetTitle("Counts");
     hpgeList->Add(hpgeE);
-    hpgeE_hpgeT = new TH2D("HPGe_Energy_vs_time", "HPGe Energy vs. Array Number", 4096, 0, 4096, 2048, 0, 64);
+    hpgeE_hpgeT = new TH2D("HPGe_Energy_vs_time", "HPGe Energy vs. time", 4096, 0, 4096, 2048, 0, 64);
     hpgeE_hpgeT->GetXaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeE_hpgeT->GetYaxis()->SetTitle("time (s)");
     hpgeList->Add(hpgeE_hpgeT);
@@ -207,6 +207,10 @@ void InitialiseHistsIfNeeded(){
     hpgeE_hpgeT->GetXaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeE_hpgeT->GetYaxis()->SetTitle("time (s)");
     hpgeList->Add(hpgeE_hpgeT);
+    hpgeE_hpgeT_ms = new TH2D("HPGe_Energy_vs_time_ms", "HPGe Energy vs. time (millisecond scale)", 4096, 0, 4096, 2048, 0, 2);
+    hpgeE_hpgeT_ms->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    hpgeE_hpgeT_ms->GetYaxis()->SetTitle("time (s)");
+    hpgeList->Add(hpgeE_hpgeT_ms);
     hpgeMult = new TH1D("hpgeMult", "HPGe multiplicity (non-addback)", 64, 0, 64);
     hpgeMult->GetXaxis()->SetTitle("HPGe multiplicity");
     hpgeMult->GetYaxis()->SetTitle("Counts");

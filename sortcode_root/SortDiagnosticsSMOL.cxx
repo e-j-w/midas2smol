@@ -22,6 +22,13 @@ void WriteData(const char* outName){
   hpgeList->Write();
   myfile->cd();
 
+  if(smolVersion == YIELD_STATION){
+    TDirectory *pindir = myfile->mkdir("PIN_diode");
+    pindir->cd();
+    pinList->Write();
+    myfile->cd();
+  }
+
   TDirectory *timingdir = myfile->mkdir("Timing");
   timingdir->cd();
   timingList->Write();
@@ -97,18 +104,32 @@ void SortData(const char *sfile){
 
     hpgeMult->Fill(sortedEvt.header.numHPGeHits);
     
-    for (int hpgeHitInd = 0; hpgeHitInd < sortedEvt.header.numHPGeHits; hpgeHitInd++){
+    for(int hpgeHitInd = 0; hpgeHitInd < sortedEvt.header.numHPGeHits; hpgeHitInd++){
       if(sortedEvt.hpgeHit[hpgeHitInd].energy > MIN_HPGE_EAB){
         hpgeE->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy);
         hpgeE_hpgeT->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd].timeNs*1.0E-9);
         if(smolVersion == YIELD_STATION){
           hpgeE_hpgeT_ms->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd].timeNs*1.0E-9);
+          hpgeE_hpgeT_s->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd].timeNs*1.0E-9);
+          hpgeE_hpgeT_min->Fill(sortedEvt.hpgeHit[hpgeHitInd].energy,sortedEvt.hpgeHit[hpgeHitInd].timeNs*1.0E-9);
         }
         if((smolVersion == HPGE_ONLY)||(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS)){
           hpgeE_ANum->Fill(sortedEvt.hpgeHit[hpgeHitInd].chan & 63U, sortedEvt.hpgeHit[hpgeHitInd].energy);
         }
       }
     }
+
+    //yield station PIN diode(s)
+    if(smolVersion == YIELD_STATION){
+      pinMult->Fill(sortedEvt.header.numPINHits);
+      for(int pinHitInd = 0; pinHitInd < sortedEvt.header.numPINHits; pinHitInd++){
+        pinE->Fill(sortedEvt.pinHit[pinHitInd].energy);
+        pinE_pinCh->Fill(sortedEvt.pinHit[pinHitInd].energy,sortedEvt.pinHit[pinHitInd].chan);
+        pinE_pinT_ms->Fill(sortedEvt.pinHit[pinHitInd].energy,sortedEvt.pinHit[pinHitInd].timeNs*1.0E-9);
+        pinE_pinT_s->Fill(sortedEvt.pinHit[pinHitInd].energy,sortedEvt.pinHit[pinHitInd].timeNs*1.0E-9);
+      }
+    }
+    
 
     //evaluate non-addback timing conditions
     if((smolVersion == HPGE_ONLY)||(smolVersion == HPGE_ONLY_WITH_PILEUP_CTRS)){

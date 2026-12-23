@@ -20,6 +20,7 @@ void addYieldHit(sorted_evt *sortedEvt, yield_hit *yh){
 		case 1:
 		case 2:
 		case 3:
+		case 4:
 			//PIN diode
 			if(sortedEvt->header.numPINHits < MAX_EVT_HIT){
 				sortedEvt->pinHit[sortedEvt->header.numPINHits].energy = yh->energy;
@@ -28,6 +29,9 @@ void addYieldHit(sorted_evt *sortedEvt, yield_hit *yh){
 				sortedEvt->header.numPINHits++;
 			}
 			break;
+		case 16:
+		case 17:
+		case 18:
 		case 19:
 			//scintillator
 			if(sortedEvt->header.numScintHits < MAX_EVT_HIT){
@@ -38,6 +42,7 @@ void addYieldHit(sorted_evt *sortedEvt, yield_hit *yh){
 			}
 			break;
 		default:
+			printf("Unknown yield station channel: %u\n",yh->chan & 63U);
 			break;
 	}
 }

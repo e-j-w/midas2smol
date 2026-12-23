@@ -20,14 +20,20 @@ using namespace std;
 
 TApplication *theApp;
 
-TList *hpgeList, *tipList, *timingList, *tipPIDList, *tipPIDGateList, *tiptipList, *hpgehpgeList;
-TList *tiphpgeList; 
+TList *hpgeList, *pinList, *timingList, *hpgehpgeList;
+TList *tiphpgeList;
 
 //Raw HPGe
 TH1D *hpgeE;
-TH2D *hpgeE_hpgeT, *hpgeE_hpgeT_ms;
+TH2D *hpgeE_hpgeT, *hpgeE_hpgeT_ms, *hpgeE_hpgeT_s, *hpgeE_hpgeT_min;
 TH2D *hpgeE_ANum;
 TH1D *hpgeMult;
+
+//Raw PIN diode (yield station)
+TH1D *pinE;
+TH2D *pinE_pinCh;
+TH2D *pinE_pinT_ms, *pinE_pinT_s;
+TH1D *pinMult;
 
 //Timing
 TH1D *hpgeT_hpgeT_le;
@@ -194,6 +200,7 @@ void InitialiseHistsIfNeeded(){
   }else if(smolVersion == YIELD_STATION){
     printf("Creating lists...\n");
     hpgeList = new TList;
+    pinList = new TList;
     timingList = new TList;
 
     printf("Creating histograms...\n");
@@ -207,14 +214,44 @@ void InitialiseHistsIfNeeded(){
     hpgeE_hpgeT->GetXaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeE_hpgeT->GetYaxis()->SetTitle("time (s)");
     hpgeList->Add(hpgeE_hpgeT);
-    hpgeE_hpgeT_ms = new TH2D("HPGe_Energy_vs_time_ms", "HPGe Energy vs. time (millisecond scale)", 4096, 0, 4096, 2048, 0, 2);
+    hpgeE_hpgeT_ms = new TH2D("HPGe_Energy_vs_time_ms", "HPGe energy vs. time (millisecond scale)", 4096, 0, 4096, 2048, 0, 2);
     hpgeE_hpgeT_ms->GetXaxis()->SetTitle("E_{#gamma} (keV)");
     hpgeE_hpgeT_ms->GetYaxis()->SetTitle("time (s)");
     hpgeList->Add(hpgeE_hpgeT_ms);
+    hpgeE_hpgeT_s = new TH2D("HPGe_Energy_vs_time_s", "HPGe energy vs. time (second scale)", 4096, 0, 4096, 2048, 0, 600);
+    hpgeE_hpgeT_s->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    hpgeE_hpgeT_s->GetYaxis()->SetTitle("time (s)");
+    hpgeList->Add(hpgeE_hpgeT_s);
+    hpgeE_hpgeT_min = new TH2D("HPGe_Energy_vs_time_min", "HPGe energy vs. time (minute scale)", 4096, 0, 4096, 2048, 0, 7200);
+    hpgeE_hpgeT_min->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    hpgeE_hpgeT_min->GetYaxis()->SetTitle("time (s)");
+    hpgeList->Add(hpgeE_hpgeT_min);
     hpgeMult = new TH1D("hpgeMult", "HPGe multiplicity (non-addback)", 64, 0, 64);
     hpgeMult->GetXaxis()->SetTitle("HPGe multiplicity");
     hpgeMult->GetYaxis()->SetTitle("Counts");
     hpgeList->Add(hpgeMult);
+
+    //PIN diode spectra
+    pinE = new TH1D("PIN_Energy", "PIN diode energy", 16384, 0, 8192);
+    pinE->GetXaxis()->SetTitle("E (keV)");
+    pinE->GetYaxis()->SetTitle("Counts");
+    pinList->Add(pinE);
+    pinE_pinCh = new TH2D("PIN_Energy_vs_channel", "Pin diode energy vs. time (second scale)", 4096, 0, 4096, 32, 0, 32);
+    pinE_pinCh->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    pinE_pinCh->GetYaxis()->SetTitle("PIN diode channel");
+    pinList->Add(pinE_pinCh);
+    pinE_pinT_ms = new TH2D("PIN_Energy_vs_time_ms", "Pin diode energy vs. time (millisecond scale)", 4096, 0, 4096, 2048, 0, 2);
+    pinE_pinT_ms->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    pinE_pinT_ms->GetYaxis()->SetTitle("time (s)");
+    pinList->Add(pinE_pinT_ms);
+    pinE_pinT_s = new TH2D("PIN_Energy_vs_time_s", "Pin diode energy vs. time (second scale)", 4096, 0, 4096, 2048, 0, 600);
+    pinE_pinT_s->GetXaxis()->SetTitle("E_{#gamma} (keV)");
+    pinE_pinT_s->GetYaxis()->SetTitle("time (s)");
+    pinList->Add(pinE_pinT_s);
+    pinMult = new TH1D("pinMult", "PIN diode multiplicity", 64, 0, 64);
+    pinMult->GetXaxis()->SetTitle("PIN diode multiplicity");
+    pinMult->GetYaxis()->SetTitle("Counts");
+    pinList->Add(pinMult);
 
     //Timing spectra
     ys_hpgeT_scintT_hpgeE = new TH2D("HPGe_scint_time_vs_HPGe_energy", "HPGe-scintillator time vs. HPGe energy", 2048, 0, 4096, 64, 0, 4096);
